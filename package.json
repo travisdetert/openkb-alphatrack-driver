@@ -1,0 +1,29 @@
+{
+  "name": "openkb-alphatrack-driver",
+  "version": "0.1.0",
+  "description": "Local-first userspace driver that reclaims the discontinued Frontier Design AlphaTrack as a Mackie Control (MCU) surface over virtual MIDI — no cloud, no telemetry.",
+  "main": "src/index.js",
+  "bin": {
+    "alphatrack-driver": "src/index.js"
+  },
+  "scripts": {
+    "start": "node src/index.js",
+    "dev": "node src/index.js --verbose",
+    "lint": "eslint .",
+    "lint:fix": "eslint . --fix",
+    "typecheck": "node scripts/syntax-check.js",
+    "check": "npm run lint && npm run typecheck"
+  },
+  "keywords": ["alphatrack", "mackie-control", "mcu", "midi", "control-surface", "reclaim", "usb", "daw"],
+  "author": "",
+  "license": "MIT",
+  "dependencies": {
+    "usb": "^2.13.0",
+    "@julusian/midi": "^3.1.0"
+  },
+  "devDependencies": {
+    "@eslint/js": "^9.0.0",
+    "eslint": "^9.0.0",
+    "globals": "^15.0.0"
+  }
+}
