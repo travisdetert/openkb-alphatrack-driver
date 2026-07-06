@@ -20,15 +20,13 @@ module.exports = {
 
   // INPUT: the device sends a fixed 12-byte state packet; fields are byte offsets, not
   // command tags. Transports diff against the previous packet to derive events.
+  // Byte map corrected from live capture (2026-07-04) — see docs/PROTOCOL.md.
   input: {
     status: 0,
-    buttonsByte1: 1, // REC/SOLO/MUTE/SELECT/PAN/SEND/EQ/PLUGIN (bitmask)
-    buttonsByte2: 2, // REW/FFW/STOP/PLAY/RECORD/LOOP (bitmask)
-    buttonsByte3: 3, // F1..F4/SHIFT/FLIP/AUTO/TOUCH (bitmask)
-    faderLow: 4,
-    faderHigh: 5,    // fader = (low | high<<8) & 0x3FF  (10-bit, 0..1023)
-    encoder: 6,      // signed delta (>127 => value-256)
-    touch: 7,        // 0xFF = not touched; otherwise strip position / active
+    buttonBytes: [1, 2, 3, 4, 5], // button bitmasks span bytes 1..5 (momentary)
+    fader: 6,                     // fader position, 8-bit (0..255) — CONFIRMED via slide capture
+    aux: 7,                       // touch / aux — flickers 0/40/80/c0; semantics TBD
+    footer: 11,                   // constant footer (0x38 / 0x58 seen)
   },
 
   // OUTPUT: 8-byte packets. First byte is the command.
@@ -42,7 +40,7 @@ module.exports = {
     SET_MODE: 0x60,   // [0x60, mode, 0...]
   },
 
-  fader: { min: 0, max: 1023 },
+  fader: { min: 0, max: 1023, inputMax: 255 }, // input position is 8-bit; motor command is 10-bit
   lcd: { lines: 2, columns: 16, maxCharsPerCommand: 5 },
 
   // Button bit → name, per input byte (bits reused across bytes — keep separate).

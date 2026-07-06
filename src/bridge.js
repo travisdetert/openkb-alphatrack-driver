@@ -25,12 +25,16 @@ class Bridge {
     this.sink = sink;
     this.profile = profile;
     this._warned = new Set();
+    this._touching = false;   // is the user currently holding the fader?
+    this._touchTimer = null;
   }
 
   start() {
     // --- device → DAW ---
-    this.source.on('fader', (e) => this.sink.send([MCU.PITCH_BEND, ...to14bit(e.position, this.profile.fader.max)]));
-    this.source.on('touch', (e) => this.sink.send([MCU.NOTE_ON, FADER_TOUCH_NOTE, e.touched ? 0x7f : 0x00]));
+    this.source.on('fader', (e) => {
+      this._beginTouch(); // tell the DAW the user is holding the fader (see below)
+      this.sink.send([MCU.PITCH_BEND, ...to14bit(e.position, this.profile.fader.inputMax)]);
+    });
     this.source.on('encoder', (e) => this.sink.send([MCU.CC, 0x10, vpotRelative(e.delta)]));
     this.source.on('button', (e) => {
       const note = BUTTON_TO_NOTE[e.name];
@@ -42,9 +46,27 @@ class Bridge {
     this.sink.on('feedback', (fb) => this._applyFeedback(fb));
   }
 
+  // Infer fader touch from movement. MCU surfaces send a touch note so the DAW hands
+  // fader control to the user; without it the DAW keeps driving the motor to its own
+  // position and the fader fights you back to the bottom. We send touch-on on the first
+  // movement and touch-off once the fader goes idle.
+  _beginTouch() {
+    if (!this._touching) {
+      this._touching = true;
+      this.sink.send([MCU.NOTE_ON, FADER_TOUCH_NOTE, 0x7f]);
+    }
+    clearTimeout(this._touchTimer);
+    this._touchTimer = setTimeout(() => {
+      this._touching = false;
+      this.sink.send([MCU.NOTE_ON, FADER_TOUCH_NOTE, 0x00]);
+    }, 250);
+  }
+
   _applyFeedback(fb) {
     if (fb.kind === 'fader') {
-      // Drive the motorized fader to the DAW's position (14-bit -> 10-bit).
+      // Motorized fader follows the DAW — but NOT while the user is holding it, or the
+      // motor fights the user's hand.
+      if (this._touching) return;
       const pos = Math.round((fb.value14 / 0x3fff) * this.profile.fader.max);
       this.source.setFader(pos);
     } else if (fb.kind === 'led') {

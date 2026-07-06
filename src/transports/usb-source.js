@@ -98,9 +98,8 @@ class UsbSource extends EventEmitter {
     this._last = p;
     if (!prev) {
       // First packet: establish a baseline and surface only the initial fader
-      // position (so a DAW gets the current fader), without phantom button/touch events.
-      const f = this.profile.input;
-      this.emit('fader', { position: (p[f.faderLow] | (p[f.faderHigh] << 8)) & 0x3ff });
+      // position (so a DAW gets the current fader), without phantom button events.
+      this.emit('fader', { position: p[this.profile.input.fader] });
       return;
     }
     this._emitDiff(prev, p);
@@ -109,33 +108,28 @@ class UsbSource extends EventEmitter {
   _emitDiff(prev, p) {
     const f = this.profile.input;
 
-    // Fader
-    const pos = (p[f.faderLow] | (p[f.faderHigh] << 8)) & 0x3ff;
-    const prevPos = (prev[f.faderLow] | (prev[f.faderHigh] << 8)) & 0x3ff;
-    if (pos !== prevPos) this.emit('fader', { position: pos });
+    // Fader — byte 6, an 8-bit value (0..255). Confirmed by an isolated slide capture
+    // (2026-07-04): byte 6 ramps smoothly with the fader; the old bytes-4/5 guess was
+    // buttons. Byte 7 flickers (touch/aux) and does NOT extend fader resolution.
+    if (p[f.fader] !== prev[f.fader]) this.emit('fader', { position: p[f.fader] });
 
-    // Touch (0xFF = not touched)
-    const touched = p[f.touch] !== 0xff;
-    const prevTouched = prev[f.touch] !== 0xff;
-    if (touched !== prevTouched) this.emit('touch', { touched, position: p[f.touch] });
+    // Buttons — bitmasks span bytes 1..5 (confirmed). Named bits (bytes 1..3) map to MCU;
+    // bytes 4..5 are emitted with positional names until reverse-engineered.
+    for (const b of f.buttonBytes) {
+      this._emitButtons(this.profile.buttons[`byte${b}`] || {}, prev[b], p[b], b);
+    }
 
-    // Encoder (signed delta; report when the reading changes and is nonzero)
-    const rawEnc = p[f.encoder];
-    const delta = rawEnc > 127 ? rawEnc - 256 : rawEnc;
-    if (delta !== 0 && rawEnc !== prev[f.encoder]) this.emit('encoder', { delta });
-
-    // Buttons — diff each byte's bitmask against the previous
-    this._emitButtons(this.profile.buttons.byte1, prev[f.buttonsByte1], p[f.buttonsByte1]);
-    this._emitButtons(this.profile.buttons.byte2, prev[f.buttonsByte2], p[f.buttonsByte2]);
-    this._emitButtons(this.profile.buttons.byte3, prev[f.buttonsByte3], p[f.buttonsByte3]);
+    // Encoders + fader-touch: byte 7 semantics not yet mapped — intentionally not emitted.
   }
 
-  _emitButtons(map, prevMask, mask) {
-    for (const bit of Object.keys(map)) {
-      const b = Number(bit);
-      const now = (mask & b) !== 0;
-      const was = (prevMask & b) !== 0;
-      if (now !== was) this.emit('button', { name: map[bit], pressed: now });
+  _emitButtons(map, prevMask, mask, byteIndex) {
+    for (let bit = 0; bit < 8; bit++) {
+      const m = 1 << bit;
+      const now = (mask & m) !== 0;
+      const was = (prevMask & m) !== 0;
+      if (now === was) continue;
+      const name = map[m] || `B${byteIndex}.${bit}`; // named where known, else positional
+      this.emit('button', { name, pressed: now, byte: byteIndex, bit });
     }
   }
 

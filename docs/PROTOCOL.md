@@ -40,15 +40,18 @@ Live `tap.js` capture while pressing buttons showed momentary single-bit values 
 - `[1]`–`[5]` **button banks** (bitmasks; each press sets one bit, clears on release).
   Confirmed bits so far: `[1]`=REC(0x01); `[4]`=0x01/02/04/08/10/40; `[3]`=0x80/0x04; `[2]`=0x20; `[5]`=0x40.
   Full name↔bit table still to be mapped by isolating each button.
-- `[6]`,`[7]` **rotary/encoder** values — absolute, ~0..255, `[6]` wraps on continuous rotation
-  (idle observed `[6]=0xe5`, `[7]=0x80`). Likely encoder position(s); decode as wrapped **delta**,
-  not raw signed. Which physical encoder maps where: TBD.
+- `[6]` **fader position — CONFIRMED** (isolated slide capture 2026-07-04). 8-bit, `0..255`.
+  Ramps smoothly/monotonically as the fader slides (up-runs then down-runs, no wrap). This is
+  what earlier captures mistook for an "encoder sweep".
+- `[7]` **touch / aux — TBD.** Flickers between `0x00 / 0x40 / 0x80 / 0xc0` while the fader is
+  handled; does NOT extend fader resolution (combining it with `[6]` produces noise). Likely the
+  fader touch sensor or an aux flag — not yet decoded.
 - `[8]`,`[9]`,`[10]` `0x00` (unused/unseen so far)
-- `[11]` constant `0x38` — footer/status marker
+- `[11]` footer/status marker — constant within a session (`0x38` and `0x58` seen across sessions)
 
-**Fader: NOT bytes 4–5.** Those carry buttons. The real fader byte(s) are still to be
-identified — needs an isolated slow fader-slide capture (look for the byte that ramps
-smoothly and monotonically, then stops at the end-stops rather than wrapping).
+**Fader = byte 6 (8-bit).** The old "bytes 4–5" guess was wrong — those are buttons.
+**Still TBD:** the three rotary encoders and the touch strip — need isolated per-encoder
+captures (byte 7 is the first suspect for touch).
 
 ### Outputs (host → device, OUT 0x02) — CONFIRMED. 8-byte packets, `[0]` = command
 - **LEDs** — `[0x10, mask1, mask2, 0…]` (mask1 REC/SOLO/MUTE/SELECT/PAN/SEND/EQ/PLUGIN; mask2 AUTO/TOUCH/READ/WRITE/TRIM/LATCH)

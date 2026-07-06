@@ -15,8 +15,8 @@ function Gauge({ label, value, byteIdx }: { label: string; value: number; byteId
 export function Encoders({ bytes }: { bytes: number[] }) {
   return (
     <div className="encoders">
-      <Gauge label="encoder (wraps)" value={bytes[6] ?? 0} byteIdx={6} />
-      <Gauge label="encoder / touch?" value={bytes[7] ?? 0} byteIdx={7} />
+      <Gauge label="fader position (confirmed)" value={bytes[6] ?? 0} byteIdx={6} />
+      <Gauge label="touch / aux (TBD)" value={bytes[7] ?? 0} byteIdx={7} />
     </div>
   )
 }

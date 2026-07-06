@@ -6,7 +6,7 @@ export type Confidence = 'confirmed' | 'assumed' | 'unknown'
 export interface ByteInfo {
   index: number
   label: string
-  role: 'status' | 'buttons' | 'encoder' | 'footer' | 'unused'
+  role: 'status' | 'buttons' | 'fader' | 'aux' | 'encoder' | 'footer' | 'unused'
   confidence: Confidence
   detail: string
 }
@@ -19,8 +19,8 @@ export const BYTE_MODEL: ByteInfo[] = [
   { index: 3, label: 'buttons C', role: 'buttons', confidence: 'confirmed', detail: '0x80, 0x04 observed. Names TBD.' },
   { index: 4, label: 'buttons D', role: 'buttons', confidence: 'confirmed', detail: '0x01/02/04/08/10/40 observed. Names TBD.' },
   { index: 5, label: 'buttons E', role: 'buttons', confidence: 'confirmed', detail: '0x40 observed. Names TBD.' },
-  { index: 6, label: 'encoder', role: 'encoder', confidence: 'assumed', detail: 'Wraps 0..255 on continuous rotation. Idle ~0xe5.' },
-  { index: 7, label: 'encoder / touch', role: 'encoder', confidence: 'unknown', detail: 'Idle ~0x80. Second encoder or fader touch — TBD.' },
+  { index: 6, label: 'fader', role: 'fader', confidence: 'confirmed', detail: 'Fader position — 8-bit (0..255). Confirmed via isolated slide capture 2026-07-04.' },
+  { index: 7, label: 'touch / aux', role: 'aux', confidence: 'unknown', detail: 'Flickers 0x00/40/80/c0 while handling the fader — touch sensor or aux flag, TBD.' },
   { index: 8, label: '—', role: 'unused', confidence: 'unknown', detail: '0x00 so far.' },
   { index: 9, label: '—', role: 'unused', confidence: 'unknown', detail: '0x00 so far.' },
   { index: 10, label: '—', role: 'unused', confidence: 'unknown', detail: '0x00 so far.' },
@@ -49,6 +49,6 @@ export const CONF_COLOR: Record<Confidence, string> = {
 }
 
 export const FADER_STATUS = {
-  confidence: 'unknown' as Confidence,
-  note: 'Fader byte(s) NOT yet identified — the old bytes-4/5 guess was wrong (those are buttons). Needs an isolated fader-slide capture.',
+  confidence: 'confirmed' as Confidence,
+  note: 'Fader = byte 6 (8-bit, 0..255) — confirmed by an isolated slide capture. Byte 7 is a touch/aux flag (TBD). The old bytes-4/5 guess was buttons.',
 }

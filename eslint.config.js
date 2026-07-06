@@ -3,7 +3,9 @@ const globals = require('globals');
 
 // Flat ESLint config. All source is CommonJS running under Node.
 module.exports = [
-  { ignores: ['node_modules/**', 'dist/**'] },
+  // inspector/ is a separate Electron+React app with its own toolchain (electron-vite,
+  // TS/JSX, own tsconfig typecheck) — it lints/typechecks itself, not via this config.
+  { ignores: ['node_modules/**', 'dist/**', 'inspector/**'] },
   js.configs.recommended,
   {
     files: ['**/*.js'],

@@ -69,10 +69,10 @@ export default function App() {
         </section>
 
         <section className="card">
-          <h2>Encoders <small>bytes 6–7</small></h2>
+          <h2>Fader &amp; aux <small>bytes 6–7</small></h2>
           <Encoders bytes={bytes} />
           <div className="fader-note">
-            <span className="conf unknown">fader</span> {FADER_STATUS.note}
+            <span className={`conf ${FADER_STATUS.confidence}`}>fader</span> {FADER_STATUS.note}
           </div>
         </section>
 
