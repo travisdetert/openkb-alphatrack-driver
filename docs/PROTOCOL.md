@@ -66,9 +66,13 @@ hardware 2026-07-06** (displayed "AlphaTrack / reclaimed! :)"); LEDs use the sam
   WINDOW 19 · PLUGIN 20 · F3 21 · LOOP 22. e.g. RECORD on = `00 00 12 01 00 00 00 00`.
 - **LCD** — `[0x00, 0x01, cell(0..7), c0,c1,c2,c3, 0]` — **4 chars per cell**; cells 0-3 = row 0,
   4-7 = row 1. e.g. "TEST" top-left = `00 01 00 54 45 53 54 00`.
-- **Fader motor** — NOT published in any open-source driver (Frontier never released it).
-  The old `0x40` guess was wrong. `[0x00, 0x02, …]` is an untested guess; still to be
-  reverse-engineered by trial.
+- **Fader motor** — `cmd[1]=0x02` **engages the motor — CONFIRMED on hardware** (audible;
+  this is the command the open-source drivers never published). **Position encoding still
+  unsolved:** `low,high` byte order doesn't move it, `high,low` only reaches the bottom of
+  travel, a raw 8-bit value chatters. It's a **servo** (motor + position sensor), so clean
+  travel is a control-loop problem (scale + update rate + touch release), not just a byte
+  layout. Reverse-engineer with `scripts/fader-probe.js`; driving is gated off in the
+  bridge (`_motorEnabled`) until dialed in.
 - **Init** — none required; streaming starts when the IN poll is submitted. The driver
   just clears LEDs + writes a welcome message on connect.
 

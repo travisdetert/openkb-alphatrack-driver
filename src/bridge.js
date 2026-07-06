@@ -43,6 +43,15 @@ class Bridge {
     this._warned = new Set();
     this._touching = false;   // is the user currently holding the fader?
     this._touchTimer = null;
+    // MCU scribble-strip mirror: the DAW's 2x56 display buffer (top 0..55, bottom 56..111).
+    this._mcu = new Array(112).fill(0x20);
+    this._cells = new Array(8).fill(null); // last-written AlphaTrack LCD cells (diffing)
+    this._lcdPending = false;
+    this._lightState = {}; // last on/off per LED, to skip Logic's redundant refreshes
+    // Motor drive is off by default: cmd[1]=0x02 engages the fader motor (confirmed), but
+    // the position encoding + servo behavior aren't dialed in yet, so driving it from DAW
+    // feedback makes it chatter. Left off until the servo is worked out (see setFader).
+    this._motorEnabled = false;
   }
 
   start() {
@@ -80,18 +89,40 @@ class Bridge {
 
   _applyFeedback(fb) {
     if (fb.kind === 'fader') {
-      // Motorized fader follows the DAW — but NOT while the user is holding it, or the
-      // motor fights the user's hand.
-      if (this._touching) return;
+      // Motorized fader follows the DAW — but NOT while the user is holding it, and only
+      // once the motor servo is dialed in (disabled by default; see _motorEnabled).
+      if (!this._motorEnabled || this._touching) return;
       const pos = Math.round((fb.value14 / 0x3fff) * this.profile.fader.max);
       this.source.setFader(pos);
     } else if (fb.kind === 'led') {
       const light = NOTE_TO_LIGHT[fb.note];
-      if (light) this.source.setLightByName(light, fb.on);
-      else this._todo(`feedback:led:${fb.note}`);
+      if (light === undefined) return this._todo(`feedback:led:${fb.note}`);
+      if (this._lightState[light] === fb.on) return; // skip Logic's redundant refreshes
+      this._lightState[light] = fb.on;
+      this.source.setLightByName(light, fb.on);
+    } else if (fb.kind === 'lcd') {
+      this._updateLcd(fb.offset, fb.bytes);
     } else {
-      // 'raw' (e.g. LCD scribble-strip sysex / timecode) — TODO: source.writeLcdLine()
       this._todo('feedback:raw');
+    }
+  }
+
+  // Merge an MCU display update into the mirror, then re-render (coalesced ~40ms).
+  _updateLcd(offset, bytes) {
+    for (let i = 0; i < bytes.length && offset + i < 112; i++) this._mcu[offset + i] = bytes[i];
+    if (this._lcdPending) return;
+    this._lcdPending = true;
+    setTimeout(() => { this._lcdPending = false; this._renderLcd(); }, 40);
+  }
+
+  // Render the first 16 columns of each MCU row onto the AlphaTrack's 16x2 LCD, writing
+  // only the 4-char cells that actually changed (top row -> cells 0-3, bottom -> 4-7).
+  _renderLcd() {
+    for (let cell = 0; cell < 8; cell++) {
+      const base = cell < 4 ? cell * 4 : 56 + (cell - 4) * 4;
+      let s = '';
+      for (let i = 0; i < 4; i++) { const c = this._mcu[base + i]; s += (c >= 0x20 && c < 0x7f) ? String.fromCharCode(c) : ' '; }
+      if (s !== this._cells[cell]) { this._cells[cell] = s; this.source.writeLcdCell(cell, s); }
     }
   }
 

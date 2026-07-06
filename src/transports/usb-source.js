@@ -159,8 +159,13 @@ class UsbSource extends EventEmitter {
     for (let c = 0; c < 4; c++) await this.writeLcdCell(base + c, s.slice(c * 4, c * 4 + 4));
   }
 
-  // EXPERIMENTAL: the raw fader-MOTOR command is undocumented in any open-source driver.
-  // cmd[1]=0x02 is an untested guess; may be a no-op until reverse-engineered by trial.
+  // Fader motor. cmd[1]=0x02 CONFIRMED to engage the motor (audible on hardware) — this
+  // is the command byte the open-source drivers never published. The POSITION ENCODING is
+  // still unsolved: low/high byte order doesn't move it, high/low only reaches the bottom
+  // of travel, and a raw 8-bit value chatters. The fader is a servo (motor + position
+  // sensor), so getting clean travel is a control-loop problem (scale + rate + touch),
+  // not just a byte layout. Left here as the current best attempt; driving is gated off
+  // in the bridge (_motorEnabled) until the servo is dialed in.
   setFader(position) {
     const pos = Math.max(0, Math.min(this.profile.fader.max, position | 0));
     return this._write([0x00, 0x02, pos & 0xff, (pos >> 8) & 0x03]);

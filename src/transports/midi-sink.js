@@ -25,7 +25,7 @@ const CC = 0xb0;         // V-Pot (encoder) relative
 // Handshake SysEx: F0 00 00 66 <devId> <cmd> ... F7
 const MANU = [0x00, 0x00, 0x66];
 const DEV_MCU = 0x14;
-const CMD = { DEVICE_QUERY: 0x00, HOST_CONN_QUERY: 0x01, HOST_CONN_REPLY: 0x02, HOST_CONN_CONFIRM: 0x03, VERSION_REQ: 0x13, VERSION_REPLY: 0x14 };
+const CMD = { DEVICE_QUERY: 0x00, HOST_CONN_QUERY: 0x01, HOST_CONN_REPLY: 0x02, HOST_CONN_CONFIRM: 0x03, LCD: 0x12, VERSION_REQ: 0x13, VERSION_REPLY: 0x14 };
 const SERIAL = [0x41, 0x6c, 0x70, 0x68, 0x61, 0x54, 0x6b]; // "AlphaTk" (7 ASCII bytes)
 const CHALLENGE = [0x01, 0x02, 0x03, 0x04];                // any 7-bit values; DAW computes the response, we don't validate
 const VERSION = [0x31, 0x2e, 0x30, 0x2e, 0x30];            // "1.0.0"
@@ -76,6 +76,10 @@ class MidiSink extends EventEmitter {
           this.emit('feedback', { kind: 'connected' });
         } else if (cmd === CMD.VERSION_REQ) {
           this._sysex(devId, CMD.VERSION_REPLY, VERSION);
+        } else if (cmd === CMD.LCD) {
+          // Scribble-strip update: F0 00 00 66 id 12 <offset> <chars…> F7.
+          // offset 0..55 = top row, 56..111 = bottom row of the MCU's 2x56 display.
+          this.emit('feedback', { kind: 'lcd', offset: msg[6], bytes: msg.slice(7, msg.length - 1) });
         }
       }
       return;
