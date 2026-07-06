@@ -23,10 +23,15 @@ module.exports = {
   // Byte map corrected from live capture (2026-07-04) — see docs/PROTOCOL.md.
   input: {
     status: 0,
-    buttonBytes: [1, 2, 3, 4, 5], // button bitmasks span bytes 1..5 (momentary)
-    fader: 6,                     // fader position, 8-bit (0..255) — CONFIRMED via slide capture
-    aux: 7,                       // touch / aux — flickers 0/40/80/c0; semantics TBD
-    footer: 11,                   // constant footer (0x38 / 0x58 seen)
+    // 32-bit button word, big-endian across packet bytes 2..5 (byte 2 = MSB):
+    //   word = (p[2]<<24)|(p[3]<<16)|(p[4]<<8)|p[5]
+    // matched against the `buttons` masks below. Byte order CONFIRMED 2026-07-05 by
+    // pressing PLAY/STOP/MUTE/SOLO; masks are from the Linux kernel driver
+    // (drivers/staging/frontier/alphatrack.h).
+    buttonWordBytes: [2, 3, 4, 5],
+    fader: 6,   // fader position, 8-bit high byte (0..255) — CONFIRMED via slide capture
+    aux: 7,     // touch / aux — flickers 0/40/80/c0; semantics TBD
+    footer: 11, // constant footer (0x38 / 0x58 seen)
   },
 
   // OUTPUT: 8-byte packets. First byte is the command.
@@ -43,11 +48,15 @@ module.exports = {
   fader: { min: 0, max: 1023, inputMax: 255 }, // input position is 8-bit; motor command is 10-bit
   lcd: { lines: 2, columns: 16, maxCharsPerCommand: 5 },
 
-  // Button bit → name, per input byte (bits reused across bytes — keep separate).
+  // Button name → 32-bit mask, straight from the kernel driver's alphatrack.h.
+  // (SHIFT-combo duplicates like PUNCH=SOLO and BATTERY=EQ are omitted.)
   buttons: {
-    byte1: { 0x01: 'REC', 0x02: 'SOLO', 0x04: 'MUTE', 0x08: 'SELECT', 0x10: 'PAN', 0x20: 'SEND', 0x40: 'EQ', 0x80: 'PLUGIN' },
-    byte2: { 0x01: 'REW', 0x02: 'FFW', 0x04: 'STOP', 0x08: 'PLAY', 0x10: 'RECORD', 0x20: 'LOOP' },
-    byte3: { 0x01: 'F1', 0x02: 'F2', 0x04: 'F3', 0x08: 'F4', 0x10: 'SHIFT', 0x20: 'FLIP', 0x40: 'AUTO', 0x80: 'TOUCH' },
+    TRACKLEFT: 0x80000000, FLIP: 0x40000000, SHIFT: 0x20000000, STOP: 0x10000000,
+    PLAY: 0x08000000, FASTFORWARD: 0x04000000, RECORD: 0x02000000, REWIND: 0x01000000,
+    TRACKSOLO: 0x00800000, F2: 0x00400000, F3: 0x00200000, F1: 0x00100000,
+    F4: 0x00080000, TRACKMUTE: 0x00040000, TRACKRIGHT: 0x00020000, LOOP: 0x00010000,
+    EQ: 0x00004000, TRACKREC: 0x00001000, SEND: 0x00000800, PLUGIN: 0x00000400,
+    PAN: 0x00000200, AUTO: 0x00000100, TOUCH1: 0x00000008, TOUCH2: 0x00000010, TOUCH3: 0x00000020,
   },
 
   // Init sequence — REQUIRED for the device to start streaming input. Verified against

@@ -33,13 +33,16 @@ and can send commands back to a live AlphaTrack. Workflow:
 The device sends a **fixed 12-byte state packet** (not command-tagged). Consumers diff
 successive packets (see `src/transports/usb-source.js`).
 
-**⚠️ The workbench's byte map was partly wrong — corrected here from live capture (2026-07-03):**
-Live `tap.js` capture while pressing buttons showed momentary single-bit values in
-**bytes 1, 2, 3, 4 AND 5** — i.e. those are a **button matrix**, NOT a fader:
+**Byte map — corrected from live capture + the Linux kernel driver
+(`drivers/staging/frontier/alphatrack.{c,h}`):**
 - `[0]` status (constant `0x00` at rest observed)
-- `[1]`–`[5]` **button banks** (bitmasks; each press sets one bit, clears on release).
-  Confirmed bits so far: `[1]`=REC(0x01); `[4]`=0x01/02/04/08/10/40; `[3]`=0x80/0x04; `[2]`=0x20; `[5]`=0x40.
-  Full name↔bit table still to be mapped by isolating each button.
+- `[1]` unmapped (a stray `0x01` seen; NOT part of the button word)
+- `[2]`–`[5]` **32-bit button word, big-endian** (`[2]` = MSB):
+  `word = (p[2]<<24)|(p[3]<<16)|(p[4]<<8)|p[5]`, matched against the kernel `BUTTONMASK_*`
+  values (PLAY `0x08000000`, STOP `0x10000000`, TRACKSOLO `0x00800000`, TRACKMUTE `0x00040000`,
+  TRACKREC `0x00001000`, F1-F4, PAN/SEND/EQ/PLUGIN/AUTO, REW/FF/LOOP, FLIP/SHIFT,
+  TRACKLEFT/RIGHT, TOUCH1/2/3 …). **Byte order CONFIRMED 2026-07-05** by pressing
+  PLAY→`[2]`.3, STOP→`[2]`.4, MUTE→`[3]`.2, SOLO→`[3]`.7. See `src/profiles/alphatrack.js` `buttons`.
 - `[6]` **fader position — CONFIRMED** (isolated slide capture 2026-07-04). 8-bit, `0..255`.
   Ramps smoothly/monotonically as the fader slides (up-runs then down-runs, no wrap). This is
   what earlier captures mistook for an "encoder sweep".

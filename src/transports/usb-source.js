@@ -108,29 +108,27 @@ class UsbSource extends EventEmitter {
   _emitDiff(prev, p) {
     const f = this.profile.input;
 
-    // Fader — byte 6, an 8-bit value (0..255). Confirmed by an isolated slide capture
-    // (2026-07-04): byte 6 ramps smoothly with the fader; the old bytes-4/5 guess was
-    // buttons. Byte 7 flickers (touch/aux) and does NOT extend fader resolution.
+    // Fader — byte 6, an 8-bit value (0..255). Confirmed by an isolated slide capture.
     if (p[f.fader] !== prev[f.fader]) this.emit('fader', { position: p[f.fader] });
 
-    // Buttons — bitmasks span bytes 1..5 (confirmed). Named bits (bytes 1..3) map to MCU;
-    // bytes 4..5 are emitted with positional names until reverse-engineered.
-    for (const b of f.buttonBytes) {
-      this._emitButtons(this.profile.buttons[`byte${b}`] || {}, prev[b], p[b], b);
+    // Buttons — one 32-bit word big-endian across bytes 2..5, matched to named masks
+    // from the kernel driver. Emit each button whose bit changed.
+    const word = this._buttonWord(p);
+    const prevWord = this._buttonWord(prev);
+    if (word !== prevWord) {
+      const changed = (word ^ prevWord) >>> 0;
+      for (const name in this.profile.buttons) {
+        const mask = this.profile.buttons[name];
+        if (changed & mask) this.emit('button', { name, pressed: (word & mask) !== 0 });
+      }
     }
 
     // Encoders + fader-touch: byte 7 semantics not yet mapped — intentionally not emitted.
   }
 
-  _emitButtons(map, prevMask, mask, byteIndex) {
-    for (let bit = 0; bit < 8; bit++) {
-      const m = 1 << bit;
-      const now = (mask & m) !== 0;
-      const was = (prevMask & m) !== 0;
-      if (now === was) continue;
-      const name = map[m] || `B${byteIndex}.${bit}`; // named where known, else positional
-      this.emit('button', { name, pressed: now, byte: byteIndex, bit });
-    }
+  _buttonWord(pkt) {
+    const [a, b, c, d] = this.profile.input.buttonWordBytes;
+    return ((pkt[a] << 24) | (pkt[b] << 16) | (pkt[c] << 8) | pkt[d]) >>> 0;
   }
 
   // --- outputs (host → device) ---

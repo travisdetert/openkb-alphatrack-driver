@@ -8,14 +8,20 @@
 
 const { MCU } = require('./transports/midi-sink');
 
-// AlphaTrack button name -> MCU note number (standard Mackie Control assignments).
+// AlphaTrack button name (from the kernel masks) -> MCU note (standard Mackie Control).
 const BUTTON_TO_NOTE = {
   // channel-1 strip
-  REC: 0x00, SOLO: 0x08, MUTE: 0x10, SELECT: 0x18,
+  TRACKREC: 0x00, TRACKSOLO: 0x08, TRACKMUTE: 0x10,
   // transport
-  REW: 0x5b, FFW: 0x5c, STOP: 0x5d, PLAY: 0x5e, RECORD: 0x5f, LOOP: 0x56,
-  // modifiers / assignment
-  SHIFT: 0x46, FLIP: 0x32,
+  REWIND: 0x5b, FASTFORWARD: 0x5c, STOP: 0x5d, PLAY: 0x5e, RECORD: 0x5f, LOOP: 0x56,
+  // banking (prev/next track)
+  TRACKLEFT: 0x30, TRACKRIGHT: 0x31,
+  // V-Pot assignment (what the encoders control)
+  PAN: 0x2a, SEND: 0x29, EQ: 0x2c, PLUGIN: 0x2b,
+  // function keys F1-F4
+  F1: 0x36, F2: 0x37, F3: 0x38, F4: 0x39,
+  // modifiers / misc
+  SHIFT: 0x46, FLIP: 0x32, AUTO: 0x4a,
 };
 const FADER_TOUCH_NOTE = 0x68; // MCU: touch of fader 1
 
