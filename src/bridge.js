@@ -25,6 +25,16 @@ const BUTTON_TO_NOTE = {
 };
 const FADER_TOUCH_NOTE = 0x68; // MCU: touch of fader 1
 
+// DAW → device: MCU note the DAW lights -> AlphaTrack LED name (LightID). Lets Logic's
+// mute/solo/rec/automation state light the matching LED on the surface.
+const NOTE_TO_LIGHT = {
+  0x00: 'TRACKREC', 0x08: 'TRACKSOLO', 0x10: 'TRACKMUTE',
+  0x29: 'SEND', 0x2a: 'PAN', 0x2b: 'PLUGIN', 0x2c: 'EQ',
+  0x36: 'F1', 0x37: 'F2', 0x38: 'F3', 0x39: 'F4',
+  0x46: 'SHIFT', 0x4a: 'READ', 0x4b: 'WRITE',
+  0x56: 'LOOP', 0x5f: 'RECORD', 0x73: 'ANYSOLO',
+};
+
 class Bridge {
   constructor({ source, sink, profile }) {
     this.source = source;
@@ -76,9 +86,11 @@ class Bridge {
       const pos = Math.round((fb.value14 / 0x3fff) * this.profile.fader.max);
       this.source.setFader(pos);
     } else if (fb.kind === 'led') {
-      this._todo('feedback:led'); // TODO: map MCU note -> AlphaTrack LED mask, source.setLeds()
+      const light = NOTE_TO_LIGHT[fb.note];
+      if (light) this.source.setLightByName(light, fb.on);
+      else this._todo(`feedback:led:${fb.note}`);
     } else {
-      // 'raw' (e.g. LCD sysex / timecode) — TODO: scribble strip -> source.writeLcd()
+      // 'raw' (e.g. LCD scribble-strip sysex / timecode) — TODO: source.writeLcdLine()
       this._todo('feedback:raw');
     }
   }

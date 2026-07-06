@@ -34,19 +34,23 @@ module.exports = {
     footer: 11, // constant footer (0x38 / 0x58 seen)
   },
 
-  // OUTPUT: 8-byte packets. First byte is the command.
-  output: {
-    WAKE: 0x00,
-    STATUS: 0x01,
-    LED: 0x10,        // [0x10, ledMask1, ledMask2, 0...]
-    LCD_TEXT: 0x20,   // [0x20, line, position, c0..c4]  (<=5 chars/cmd)
-    LCD_CLEAR: 0x30,
-    FADER_MOVE: 0x40, // [0x40, pos&0xFF, (pos>>8)&0x03, 0...]
-    SET_MODE: 0x60,   // [0x60, mode, 0...]
-  },
+  // OUTPUT: every command is 8 bytes; cmd[0] is always 0x00 and cmd[1] selects the type.
+  // Format confirmed from the userspace driver paired with the kernel module
+  // (github.com/harryhaaren/Alphatrack-Linux-Kernel-module).
+  //   LED: [0x00, 0x00, lightId(0..22), on?1:0, 0,0,0,0]      (one LED per command)
+  //   LCD: [0x00, 0x01, cell(0..7), c0,c1,c2,c3, 0]           (4 chars per cell; 0-3 row 0, 4-7 row 1)
+  // The raw fader-MOTOR command is NOT published anywhere — undocumented (see setFader).
+  output: { CMD_LED: 0x00, CMD_LCD: 0x01 },
 
   fader: { min: 0, max: 1023, inputMax: 255 }, // input position is 8-bit; motor command is 10-bit
-  lcd: { lines: 2, columns: 16, maxCharsPerCommand: 5 },
+  lcd: { rows: 2, columns: 16, charsPerCell: 4, cells: 8 },
+
+  // LED name → LightID index (0..22), from the kernel driver's enum LightID.
+  lights: {
+    EQ: 0, OUT: 1, F2: 2, SEND: 3, IN: 4, F1: 5, PAN: 6, SHIFT: 9,
+    TRACKMUTE: 10, TRACKSOLO: 11, TRACKREC: 12, READ: 13, WRITE: 14, ANYSOLO: 15,
+    AUTO: 16, F4: 17, RECORD: 18, WINDOW: 19, PLUGIN: 20, F3: 21, LOOP: 22,
+  },
 
   // Button name → 32-bit mask, straight from the kernel driver's alphatrack.h.
   // (SHIFT-combo duplicates like PUNCH=SOLO and BATTERY=EQ are omitted.)
@@ -59,19 +63,7 @@ module.exports = {
     PAN: 0x00000200, AUTO: 0x00000100, TOUCH1: 0x00000008, TOUCH2: 0x00000010, TOUCH3: 0x00000020,
   },
 
-  // Init sequence — REQUIRED for the device to start streaming input. Verified against
-  // hardware (raw-probe): the STATUS request (0x01) after wake is what makes the device
-  // begin reporting; without it the device stays silent. Mirrors the workbench sequence;
-  // the LCD/LED greetings are cosmetic but harmless and match proven behavior.
-  initSequence: [
-    { data: [0x00, 0, 0, 0, 0, 0, 0, 0], delay: 100, description: 'wake' },
-    { data: [0x01, 0, 0, 0, 0, 0, 0, 0], delay: 100, description: 'request status (starts input streaming)' },
-    { data: [0x30, 0, 0, 0, 0, 0, 0, 0], delay: 50, description: 'clear LCD' },
-    { data: [0x10, 0, 0, 0, 0, 0, 0, 0], delay: 50, description: 'all LEDs off' },
-    { data: [0x20, 0x00, 0x00, 0x41, 0x6c, 0x70, 0x68, 0x61], delay: 50, description: 'LCD "Alpha"' },
-    { data: [0x20, 0x00, 0x05, 0x54, 0x72, 0x61, 0x63, 0x6b], delay: 50, description: 'LCD "Track"' },
-    { data: [0x20, 0x01, 0x00, 0x4d, 0x43, 0x55, 0x00, 0x00], delay: 50, description: 'LCD "MCU"' },
-    { data: [0x40, 0x02, 0x00, 0, 0, 0, 0, 0], delay: 100, description: 'center fader' },
-    { data: [0x60, 0x00, 0, 0, 0, 0, 0, 0], delay: 50, description: 'set normal mode' },
-  ],
+  // Streaming starts when the IN interrupt poll is submitted — no magic init packet is
+  // needed (a legacy "wake" nudge is still sent for safety). See usb-source._runInit,
+  // which clears the LEDs and writes a welcome message using the real output format.
 };

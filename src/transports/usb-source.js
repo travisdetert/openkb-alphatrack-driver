@@ -81,10 +81,11 @@ class UsbSource extends EventEmitter {
   }
 
   async _runInit() {
-    for (const step of this.profile.initSequence) {
-      try { await this._write(step.data); } catch (e) { this.emit('error', e); }
-      await delay(step.delay || 50);
-    }
+    // A legacy wake nudge (harmless), then a clean slate + welcome using the real format.
+    await this._write([0x00, 0, 0, 0, 0, 0, 0, 0]); await delay(80);
+    for (const name of Object.keys(this.profile.lights)) { await this.setLightByName(name, false); await delay(3); }
+    await this.writeLcdLine(0, 'AlphaTrack');
+    await this.writeLcdLine(1, 'reclaimed! :)');
   }
 
   _onPacket(raw) {
@@ -131,21 +132,38 @@ class UsbSource extends EventEmitter {
     return ((pkt[a] << 24) | (pkt[b] << 16) | (pkt[c] << 8) | pkt[d]) >>> 0;
   }
 
-  // --- outputs (host → device) ---
+  // --- outputs (host → device) — real 8-byte format (cmd[0]=0x00; cmd[1] = type) ---
+
+  // LED on/off by LightID index (0..22). One LED per command.
+  setLight(id, on) {
+    return this._write([0x00, this.profile.output.CMD_LED, id & 0xff, on ? 0x01 : 0x00]);
+  }
+
+  setLightByName(name, on) {
+    const id = this.profile.lights[name];
+    if (id === undefined) return Promise.resolve(false);
+    return this.setLight(id, on);
+  }
+
+  // Write 4 chars into an LCD cell (0..7; cells 0-3 = row 0, 4-7 = row 1).
+  writeLcdCell(cell, text) {
+    const s = String(text).padEnd(4).slice(0, 4);
+    return this._write([0x00, this.profile.output.CMD_LCD, cell & 0x07,
+      s.charCodeAt(0), s.charCodeAt(1), s.charCodeAt(2), s.charCodeAt(3), 0x00]);
+  }
+
+  // Write a full 16-char row (0 or 1) across its 4 cells.
+  async writeLcdLine(row, text) {
+    const s = String(text).padEnd(this.profile.lcd.columns).slice(0, this.profile.lcd.columns);
+    const base = row ? 4 : 0;
+    for (let c = 0; c < 4; c++) await this.writeLcdCell(base + c, s.slice(c * 4, c * 4 + 4));
+  }
+
+  // EXPERIMENTAL: the raw fader-MOTOR command is undocumented in any open-source driver.
+  // cmd[1]=0x02 is an untested guess; may be a no-op until reverse-engineered by trial.
   setFader(position) {
-    const pos = Math.max(this.profile.fader.min, Math.min(this.profile.fader.max, position | 0));
-    return this._write([this.profile.output.FADER_MOVE, pos & 0xff, (pos >> 8) & 0x03]);
-  }
-
-  setLeds(mask1, mask2 = 0) {
-    return this._write([this.profile.output.LED, mask1 & 0xff, mask2 & 0xff]);
-  }
-
-  writeLcd(line, position, text) {
-    const data = [this.profile.output.LCD_TEXT, line, position];
-    const chars = String(text).substring(0, this.profile.lcd.maxCharsPerCommand);
-    for (let i = 0; i < chars.length; i++) data[3 + i] = chars.charCodeAt(i);
-    return this._write(data);
+    const pos = Math.max(0, Math.min(this.profile.fader.max, position | 0));
+    return this._write([0x00, 0x02, pos & 0xff, (pos >> 8) & 0x03]);
   }
 
   _write(data) {
