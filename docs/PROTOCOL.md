@@ -83,4 +83,10 @@ The bridge maps the normalized device model onto Mackie Control:
 - Buttons ↔ MCU note-on/off assignments.
 - DAW feedback (fader target, LED/rec/mute states, LCD scribble-strip/timecode) ↔ device
   motor/LED/LCD writes.
-_Fill in the exact MCU note/CC table as the mapping is implemented._
+
+**Track banking — CONFIRMED working (2026-07-07).** The `◄`/`►` TRACK arrows re-bank which
+track the surface controls, and the mute/solo/rec LEDs + LCD follow the new track. Key gotcha:
+Logic honors MCU **Bank** Left/Right (`0x2e`/`0x2f`) for this single-fader surface but **ignores
+Channel** Left/Right (`0x30`/`0x31`) — so banking moves by Logic's 8-channel bank size, not by 1.
+Also: the two TRACK arrows are in different packet bytes (LEFT = byte 2 bit 7; RIGHT = byte 1
+bit 0), and the physical RIGHT button on this unit is a **worn/intermittent** contact.

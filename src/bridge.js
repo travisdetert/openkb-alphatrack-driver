@@ -14,8 +14,11 @@ const BUTTON_TO_NOTE = {
   TRACKREC: 0x00, TRACKSOLO: 0x08, TRACKMUTE: 0x10,
   // transport
   REWIND: 0x5b, FASTFORWARD: 0x5c, STOP: 0x5d, PLAY: 0x5e, RECORD: 0x5f, LOOP: 0x56,
-  // banking (prev/next track) — Channel Left / Right
-  TRACKPREV: 0x30, TRACKNEXT: 0x31,
+  // Track banking. Logic honors MCU Bank Left/Right (0x2e/0x2f) for this single-fader
+  // surface but ignores Channel Left/Right (0x30/0x31) — confirmed on hardware. Banking
+  // moves by Logic's 8-channel bank size; the mute/solo/rec LEDs + LCD follow the new track.
+  TRACKPREV: 0x2e, TRACKNEXT: 0x2f, // ◄ back / ► forward
+
   // V-Pot assignment (what the encoders control)
   PAN: 0x2a, SEND: 0x29, EQ: 0x2c, PLUGIN: 0x2b,
   // function keys F1-F4
