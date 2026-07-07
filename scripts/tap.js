@@ -34,7 +34,7 @@ const wait = (ms) => new Promise((r) => setTimeout(r, ms));
     if (ep.direction === 'in') inEp = ep; else outEp = ep;
   }
   const send = (data) => new Promise((r) => { const b = Buffer.alloc(8); Buffer.from(data).copy(b); outEp.transfer(b, () => r()); });
-  for (const step of profile.initSequence) { await send(step.data); await wait(step.delay || 50); }
+  await send([0x00, 0, 0, 0, 0, 0, 0, 0]); await wait(100); // wake nudge (streaming starts from the poll)
 
   let prev = null;
   inEp.on('data', (d) => {

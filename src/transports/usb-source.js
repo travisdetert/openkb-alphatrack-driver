@@ -124,6 +124,15 @@ class UsbSource extends EventEmitter {
       }
     }
 
+    // Byte 1 carries a couple of buttons outside the 32-bit word (e.g. one TRACK arrow).
+    const b1 = f.buttonsByte1;
+    if (b1 && p[1] !== prev[1]) {
+      for (const bit of Object.keys(b1)) {
+        const m = Number(bit);
+        if ((p[1] & m) !== (prev[1] & m)) this.emit('button', { name: b1[bit], pressed: (p[1] & m) !== 0 });
+      }
+    }
+
     // Encoders + fader-touch: byte 7 semantics not yet mapped — intentionally not emitted.
   }
 

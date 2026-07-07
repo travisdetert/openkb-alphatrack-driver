@@ -29,6 +29,9 @@ module.exports = {
     // pressing PLAY/STOP/MUTE/SOLO; masks are from the Linux kernel driver
     // (drivers/staging/frontier/alphatrack.h).
     buttonWordBytes: [2, 3, 4, 5],
+    // A couple of buttons live in byte 1, OUTSIDE the 32-bit word (confirmed via raw
+    // capture: one TRACK arrow is byte 1 bit 0). Decoded separately.
+    buttonsByte1: { 0x01: 'TRACKNEXT' }, // byte 1 bit 0 = physical RIGHT (►) track arrow
     fader: 6,   // fader position, 8-bit high byte (0..255) — CONFIRMED via slide capture
     aux: 7,     // touch / aux — flickers 0/40/80/c0; semantics TBD
     footer: 11, // constant footer (0x38 / 0x58 seen)
@@ -55,7 +58,7 @@ module.exports = {
   // Button name → 32-bit mask, straight from the kernel driver's alphatrack.h.
   // (SHIFT-combo duplicates like PUNCH=SOLO and BATTERY=EQ are omitted.)
   buttons: {
-    TRACKLEFT: 0x80000000, FLIP: 0x40000000, SHIFT: 0x20000000, STOP: 0x10000000,
+    TRACKPREV: 0x80000000, FLIP: 0x40000000, SHIFT: 0x20000000, STOP: 0x10000000,
     PLAY: 0x08000000, FASTFORWARD: 0x04000000, RECORD: 0x02000000, REWIND: 0x01000000,
     TRACKSOLO: 0x00800000, F2: 0x00400000, F3: 0x00200000, F1: 0x00100000,
     F4: 0x00080000, TRACKMUTE: 0x00040000, TRACKRIGHT: 0x00020000, LOOP: 0x00010000,
