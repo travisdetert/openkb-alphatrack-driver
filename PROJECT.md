@@ -22,9 +22,9 @@ v1 is done when all of these are true.
 - [ ] Reads **all inputs** — fader position + touch, all 3 encoders, every button — and
       emits correct MCU messages *(fader = byte 6 and **every button** decode + map to MCU —
       DONE & verified in Logic. Still pending: the **3 encoders + touch strip** aren't located/mapped)*
-- [ ] Drives **all outputs** from DAW feedback — fader motor, LEDs, and LCD strip text
-      *(LEDs ✓ and LCD scribble strip ✓ both driven from Logic and verified on hardware. Fader
-      MOTOR pending: command byte `0x02` found but the position servo is unsolved — gated off)*
+- [x] Drives **all outputs** from DAW feedback — fader motor, LEDs, and LCD strip text
+      *(all three verified on hardware from Logic: LEDs ✓, LCD scribble ✓, and the motorized fader ✓
+      — 8-bit position, follows Logic across FULL travel, smooth, with streamed-hold + touch release)*
 - [x] Exposes a **virtual MIDI port** — "AlphaTrack MCU", and **Logic recognizes it as a Mackie
       Control** (full MCU handshake) — verified
 - [x] Round-trip verified in Logic — AlphaTrack fader → Logic; Logic mute/solo/rec → AlphaTrack LEDs;
@@ -42,12 +42,14 @@ v1 is done when all of these are true.
   handshake so Logic recognizes it. Protocol fully reverse-engineered (input byte map, 8-byte output
   format for LEDs/LCD, kernel-driver button masks) and documented in `docs/PROTOCOL.md`.
 - **Next** (the last mile — each a focused sub-project):
-  1. **Fader motor servo** — command byte `0x02` is found; the position encoding is a control-loop
-     problem (scale + update rate + touch). `scripts/fader-probe.js` is the harness. (Motor drive is
-     gated off in the bridge until solved.)
-  2. **Encoders + touch strip** — locate in the input packet and map to MCU V-Pots.
+  1. **Encoders + touch strip** — locate the 3 rotary encoders (and their touch sensors) in the
+     input packet and map to MCU V-Pots. The fader + 3 encoders are all touch-sensitive.
+  2. **Real fader-touch hand-off** — the motor hand-off currently *infers* touch from movement
+     (250 ms timeout); wire in the real fader-touch sensor (input byte 7) so the motor releases the
+     instant a finger lands, even without movement.
   3. **Feedback polish** — re-assert mute/solo/rec LEDs on re-bank (Logic doesn't re-push them) and
      coalesce the note-0 rec-arm blink so it can't flood/starve the output endpoint.
+  - ✅ **DONE:** fader motor (8-bit position, full travel, smooth — solved 2026-07-07).
 - **Later:** launch-at-login (launchd); MCU *and* HUI selectable modes; other reclaimed devices as sibling repos.
 - **Known hardware:** the physical `◄`/`►` TRACK buttons on the test unit are **worn/intermittent** —
   follow-selection (select in Logic) routes around them.

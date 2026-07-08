@@ -168,16 +168,16 @@ class UsbSource extends EventEmitter {
     for (let c = 0; c < 4; c++) await this.writeLcdCell(base + c, s.slice(c * 4, c * 4 + 4));
   }
 
-  // Fader motor. cmd[1]=0x02 CONFIRMED to engage the motor (audible on hardware) — this
-  // is the command byte the open-source drivers never published. The POSITION ENCODING is
-  // still unsolved: low/high byte order doesn't move it, high/low only reaches the bottom
-  // of travel, and a raw 8-bit value chatters. The fader is a servo (motor + position
-  // sensor), so getting clean travel is a control-loop problem (scale + rate + touch),
-  // not just a byte layout. Left here as the current best attempt; driving is gated off
-  // in the bridge (_motorEnabled) until the servo is dialed in.
+  // Fader motor. cmd[1]=0x02 engages the motor; the POSITION is a plain 8-bit value (0..255)
+  // in byte 2 — the SAME 8-bit scale the device reports back on input byte 6. byte 3 is
+  // unused for position. SOLVED 2026-07-07 on hardware (scripts/fader-range.js): byte2=0x7f
+  // sits at exactly half travel, byte2=0xff reaches the top. The long-standing "erratic /
+  // only reaches partway" bug was a SCALE bug — the old code sent `pos & 0xff` from a 10-bit
+  // pos (0..1023), so byte 2 wrapped every 256. The servo holds while the target is streamed
+  // (see the bridge hold loop); stop streaming / hand off on touch to release it.
   setFader(position) {
-    const pos = Math.max(0, Math.min(this.profile.fader.max, position | 0));
-    return this._write([0x00, 0x02, pos & 0xff, (pos >> 8) & 0x03]);
+    const pos = Math.max(0, Math.min(0xff, position | 0));
+    return this._write([0x00, 0x02, pos & 0xff, 0x00]);
   }
 
   _write(data) {

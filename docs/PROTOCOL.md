@@ -66,13 +66,14 @@ hardware 2026-07-06** (displayed "AlphaTrack / reclaimed! :)"); LEDs use the sam
   WINDOW 19 · PLUGIN 20 · F3 21 · LOOP 22. e.g. RECORD on = `00 00 12 01 00 00 00 00`.
 - **LCD** — `[0x00, 0x01, cell(0..7), c0,c1,c2,c3, 0]` — **4 chars per cell**; cells 0-3 = row 0,
   4-7 = row 1. e.g. "TEST" top-left = `00 01 00 54 45 53 54 00`.
-- **Fader motor** — `cmd[1]=0x02` **engages the motor — CONFIRMED on hardware** (audible;
-  this is the command the open-source drivers never published). **Position encoding still
-  unsolved:** `low,high` byte order doesn't move it, `high,low` only reaches the bottom of
-  travel, a raw 8-bit value chatters. It's a **servo** (motor + position sensor), so clean
-  travel is a control-loop problem (scale + update rate + touch release), not just a byte
-  layout. Reverse-engineer with `scripts/fader-probe.js`; driving is gated off in the
-  bridge (`_motorEnabled`) until dialed in.
+- **Fader motor** — `[0x00, 0x02, pos, 0x00]` where **`pos` is a plain 8-bit position (0..255)**
+  in byte 2 — the SAME scale the device reports on input byte 6. **SOLVED on hardware 2026-07-07**
+  (`scripts/fader-range.js`): `byte2=0x7f` sits at exactly half travel, `byte2=0xff` reaches the
+  top; byte 3 is unused for position. The long-standing "erratic / only reaches partway / chatters"
+  behaviour was a **scale bug**, not a byte-layout one — old code sent `pos & 0xff` from a 10-bit
+  `pos`, so byte 2 **wrapped every 256**. The fader is a servo: **stream the target** to hold it
+  (bridge hold loop, ~33 Hz) and **stop streaming / hand off on touch** to release. Enabled in the
+  bridge via `_motorEnabled`. (Reverse-engineered with `scripts/fader-calibrate.js` + `fader-range.js`.)
 - **Init** — none required; streaming starts when the IN poll is submitted. The driver
   just clears LEDs + writes a welcome message on connect.
 

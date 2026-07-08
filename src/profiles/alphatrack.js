@@ -45,7 +45,7 @@ module.exports = {
   // The raw fader-MOTOR command is NOT published anywhere — undocumented (see setFader).
   output: { CMD_LED: 0x00, CMD_LCD: 0x01 },
 
-  fader: { min: 0, max: 1023, inputMax: 255 }, // input position is 8-bit; motor command is 10-bit
+  fader: { min: 0, max: 255, inputMax: 255 }, // input (byte 6) AND motor target are both 8-bit (0..255)
   lcd: { rows: 2, columns: 16, charsPerCell: 4, cells: 8 },
 
   // LED name → LightID index (0..22), from the kernel driver's enum LightID.

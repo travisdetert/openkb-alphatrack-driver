@@ -51,10 +51,12 @@ class Bridge {
     this._cells = new Array(8).fill(null); // last-written AlphaTrack LCD cells (diffing)
     this._lcdPending = false;
     this._lightState = {}; // last on/off per LED, to skip Logic's redundant refreshes
-    // Motor drive is off by default: cmd[1]=0x02 engages the fader motor (confirmed), but
-    // the position encoding + servo behavior aren't dialed in yet, so driving it from DAW
-    // feedback makes it chatter. Left off until the servo is worked out (see setFader).
-    this._motorEnabled = false;
+    // Fader motor. Encoding SOLVED (7-bit target — see usb-source.setFader). The servo
+    // needs its target STREAMED to hold (a one-shot command drifts back), so the hold loop
+    // in start() re-sends the target ~33Hz while the user isn't touching the fader.
+    this._motorEnabled = true;
+    this._faderTarget = null; // last DAW-commanded 10-bit position, or null
+    this._motorTimer = null;
   }
 
   start() {
@@ -72,7 +74,18 @@ class Bridge {
 
     // --- DAW → device ---
     this.sink.on('feedback', (fb) => this._applyFeedback(fb));
+
+    // Motor hold loop — stream the current target so the fader servo holds position,
+    // but never while the user is touching it (so the motor can't fight the hand). Motor
+    // movement generates no input events (no finger on the touch strip), so no feedback loop.
+    this._motorTimer = setInterval(() => {
+      if (this._motorEnabled && !this._touching && this._faderTarget !== null) {
+        this.source.setFader(this._faderTarget);
+      }
+    }, 30);
   }
+
+  stop() { if (this._motorTimer) clearInterval(this._motorTimer); this._motorTimer = null; }
 
   // Infer fader touch from movement. MCU surfaces send a touch note so the DAW hands
   // fader control to the user; without it the DAW keeps driving the motor to its own
@@ -92,11 +105,10 @@ class Bridge {
 
   _applyFeedback(fb) {
     if (fb.kind === 'fader') {
-      // Motorized fader follows the DAW — but NOT while the user is holding it, and only
-      // once the motor servo is dialed in (disabled by default; see _motorEnabled).
-      if (!this._motorEnabled || this._touching) return;
-      const pos = Math.round((fb.value14 / 0x3fff) * this.profile.fader.max);
-      this.source.setFader(pos);
+      // Record the DAW's target position; the motor hold loop (see start()) streams it to
+      // the servo. Storing (not driving here) means one steady target survives Logic's
+      // rapid feedback and the fader holds instead of chattering.
+      this._faderTarget = Math.round((fb.value14 / 0x3fff) * this.profile.fader.max);
     } else if (fb.kind === 'led') {
       const light = NOTE_TO_LIGHT[fb.note];
       if (light === undefined) return this._todo(`feedback:led:${fb.note}`);
