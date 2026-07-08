@@ -50,8 +50,24 @@ Append-only log. Each entry: date, scope, tools run, outcome.
   unaffected. Run the full deterministic-scanner pass before the first push.
 - **Status:** ✅ no runtime security issues; dev-tooling advisories accepted.
 
+### 2026-07-07 — full repo (ship-check gate)
+- **Tools:** manual review · gitleaks · osv-scanner · semgrep · npm audit (driver + inspector).
+- **Scope:** the full reverse-engineered driver (USB claim, MCU handshake, LED/LCD/fader I/O,
+  bridge) + the inspector, after this build session. Trust boundary is untrusted device bytes
+  and DAW MIDI; no network surface.
+- **Findings:**
+  - **gitleaks:** clean (no leaks). **semgrep** (`src` + `inspector/src`): clean.
+  - **npm audit (driver, prod):** 0 vulnerabilities.
+  - **osv-scanner:** the only hits are **`vite` (dev)** in `inspector/` — 3 advisories incl. one
+    **High (8.2, GHSA-fx2h-pf6j-xcff)**. These are the **Vite dev-server** (`npm run dev`); they are
+    **not** in the built app, not in the headless driver, and expose nothing on a normal machine.
+    The fix is a breaking Vite major (via electron-vite).
+- **Actions:** driver clean. Inspector's Vite-dev-server advisories **accepted as dev-only** (below).
+- **Status:** ✅ no runtime/shipped security issues; dev-only advisories accepted.
+
 ## Accepted risks
-- **Inspector dev-server advisories (Low, dev-only).** esbuild/vite dev-server CVEs
-  (`inspector/`) apply only while running `npm run dev` locally; they are not present in
-  the built app and expose nothing on a normal machine. Revisit when bumping to a Vite
-  major that resolves them without breaking electron-vite.
+- **Inspector Vite/esbuild dev-server advisories (dev-only; incl. one rated High).** These CVEs
+  (`inspector/`, incl. GHSA-fx2h-pf6j-xcff) apply only while running the local `npm run dev`
+  server; they are **not** present in the built/preview app, the headless driver, or any shipped
+  artifact, and expose nothing on a normal single-user machine. Accepted. Revisit when bumping to
+  a Vite major that resolves them without breaking electron-vite.
