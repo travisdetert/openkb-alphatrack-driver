@@ -55,8 +55,16 @@ class Bridge {
     // needs its target STREAMED to hold (a one-shot command drifts back), so the hold loop
     // in start() re-sends the target ~33Hz while the user isn't touching the fader.
     this._motorEnabled = true;
-    this._faderTarget = null; // last DAW-commanded 10-bit position, or null
+    this._faderTarget = null;   // last DAW-commanded 8-bit position, or null
+    this._lastFaderSent = null; // last position actually written to the motor (send-on-change)
     this._motorTimer = null;
+    // Single-fader follow. Logic treats us as an 8-strip MCU bank; we behave as a 1-channel
+    // surface by following whichever strip is SELECTED. Track it, and cache each strip's fader
+    // value + [rec,solo,mute] so a select change re-applies the new strip's state to our one
+    // fader + 3 LEDs. (Logic pushes the whole bank on connect/select, so the caches fill.)
+    this._selectedStrip = 0;
+    this._stripFader = new Array(16).fill(null);
+    this._stripLed = Array.from({ length: 8 }, () => [false, false, false]); // [rec,solo,mute]
   }
 
   start() {
@@ -75,14 +83,17 @@ class Bridge {
     // --- DAW → device ---
     this.sink.on('feedback', (fb) => this._applyFeedback(fb));
 
-    // Motor hold loop — stream the current target so the fader servo holds position,
-    // but never while the user is touching it (so the motor can't fight the hand). Motor
-    // movement generates no input events (no finger on the touch strip), so no feedback loop.
+    // Motor loop — drive the fader to the DAW target, but ONLY when it actually changes
+    // (send-on-change). Re-sending an unchanged target makes the servo micro-hunt (audible
+    // constant motion) and floods the output endpoint (starving LED/LCD writes). The servo
+    // holds on its own once positioned. Never drive while the user is touching the fader.
     this._motorTimer = setInterval(() => {
-      if (this._motorEnabled && !this._touching && this._faderTarget !== null) {
+      if (!this._motorEnabled || this._touching || this._faderTarget === null) return;
+      if (this._faderTarget !== this._lastFaderSent) {
+        this._lastFaderSent = this._faderTarget;
         this.source.setFader(this._faderTarget);
       }
-    }, 30);
+    }, 25);
   }
 
   stop() { if (this._motorTimer) clearInterval(this._motorTimer); this._motorTimer = null; }
@@ -105,21 +116,59 @@ class Bridge {
 
   _applyFeedback(fb) {
     if (fb.kind === 'fader') {
-      // Record the DAW's target position; the motor hold loop (see start()) streams it to
-      // the servo. Storing (not driving here) means one steady target survives Logic's
-      // rapid feedback and the fader holds instead of chattering.
-      this._faderTarget = Math.round((fb.value14 / 0x3fff) * this.profile.fader.max);
+      // Cache every strip's target, but drive the motor only from the SELECTED strip — so our
+      // one fader follows the selected track instead of chasing all 8. The hold loop (start())
+      // streams whatever _faderTarget holds; storing one steady target avoids chatter.
+      if (fb.channel != null) this._stripFader[fb.channel] = fb.value14;
+      if (fb.channel === this._selectedStrip) this._setFaderTarget(fb.value14);
     } else if (fb.kind === 'led') {
-      const light = NOTE_TO_LIGHT[fb.note];
-      if (light === undefined) return this._todo(`feedback:led:${fb.note}`);
-      if (this._lightState[light] === fb.on) return; // skip Logic's redundant refreshes
-      this._lightState[light] = fb.on;
-      this.source.setLightByName(light, fb.on);
+      this._applyLed(fb.note, fb.on);
     } else if (fb.kind === 'lcd') {
       this._updateLcd(fb.offset, fb.bytes);
     } else {
       this._todo('feedback:raw');
     }
+  }
+
+  _setFaderTarget(value14) {
+    this._faderTarget = Math.round((value14 / 0x3fff) * this.profile.fader.max);
+  }
+
+  // MCU notes 0..31 are per-strip: 0-7 rec-arm, 8-15 solo, 16-23 mute, 24-31 SELECT (strip =
+  // note & 7). We behave as one channel by following the selected strip: its rec/solo/mute
+  // drive our 3 LEDs, and a select change re-applies that strip's cached fader + LEDs. Notes
+  // >31 are fixed global buttons (transport, modes) mapped straight through NOTE_TO_LIGHT.
+  _applyLed(note, on) {
+    if (note <= 31) {
+      const strip = note & 0x07;
+      const func = note >> 3; // 0 rec · 1 solo · 2 mute · 3 select
+      if (func === 3) {
+        if (on && strip !== this._selectedStrip) { this._selectedStrip = strip; this._applySelectedStrip(); }
+        return;
+      }
+      this._stripLed[strip][func] = on;
+      if (strip === this._selectedStrip) this._setStripLed(func, on);
+      return;
+    }
+    const light = NOTE_TO_LIGHT[note];
+    if (light === undefined) return this._todo(`feedback:led:${note}`);
+    this._setLight(light, on);
+  }
+
+  _setStripLed(func, on) { this._setLight(['TRACKREC', 'TRACKSOLO', 'TRACKMUTE'][func], on); }
+
+  // De-duplicated LED write — skip Logic's redundant refreshes (it re-blinks constantly).
+  _setLight(name, on) {
+    if (this._lightState[name] === on) return;
+    this._lightState[name] = on;
+    this.source.setLightByName(name, on);
+  }
+
+  // Selection changed → reflect the newly-selected strip on our fader + 3 LEDs from cache.
+  _applySelectedStrip() {
+    const s = this._selectedStrip;
+    if (this._stripFader[s] != null) this._setFaderTarget(this._stripFader[s]);
+    for (let func = 0; func < 3; func++) this._setStripLed(func, this._stripLed[s][func]);
   }
 
   // Merge an MCU display update into the mirror, then re-render (coalesced ~40ms).

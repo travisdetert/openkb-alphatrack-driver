@@ -88,11 +88,16 @@ class MidiSink extends EventEmitter {
     // --- runtime MCU feedback ---
     const status = msg[0] & 0xf0;
     if (status === PITCH_BEND) {
-      // DAW moving our motorized fader: 14-bit value across data1(LSB)/data2(MSB).
+      // DAW moving a fader: 14-bit value across data1(LSB)/data2(MSB). In MCU each fader is
+      // its OWN MIDI channel (ch0..7 = strips 1-8, ch8 = master). We're a single-fader surface
+      // that follows the SELECTED strip (the bridge tracks it via SELECT notes), so pass the
+      // channel through and let the bridge pick the strip.
+      const channel = msg[0] & 0x0f;
       const value14 = (msg[1] & 0x7f) | ((msg[2] & 0x7f) << 7);
-      this.emit('feedback', { kind: 'fader', value14 });
+      this.emit('feedback', { kind: 'fader', channel, value14 });
     } else if (status === NOTE_ON) {
-      // LED state for a button/function (velocity 0x7f = lit).
+      // LED state for a button/function (velocity 0x7f = lit). For per-strip notes (0..31 =
+      // rec/solo/mute/select × 8 strips) the bridge derives strip + function from the note.
       this.emit('feedback', { kind: 'led', note: msg[1], on: (msg[2] || 0) >= 0x40 });
     } else {
       this.emit('feedback', { kind: 'raw', bytes: msg });
