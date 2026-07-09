@@ -164,29 +164,41 @@ class Bridge {
     this.source.setLightByName(name, on);
   }
 
-  // Selection changed → reflect the newly-selected strip on our fader + 3 LEDs from cache.
+  // Selection changed → reflect the newly-selected strip on our fader + 3 LEDs + LCD from cache.
   _applySelectedStrip() {
     const s = this._selectedStrip;
     if (this._stripFader[s] != null) this._setFaderTarget(this._stripFader[s]);
     for (let func = 0; func < 3; func++) this._setStripLed(func, this._stripLed[s][func]);
+    this._scheduleLcd(); // repaint the LCD with the newly-selected strip's name/value
   }
 
   // Merge an MCU display update into the mirror, then re-render (coalesced ~40ms).
   _updateLcd(offset, bytes) {
     for (let i = 0; i < bytes.length && offset + i < 112; i++) this._mcu[offset + i] = bytes[i];
+    this._scheduleLcd();
+  }
+
+  _scheduleLcd() {
     if (this._lcdPending) return;
     this._lcdPending = true;
     setTimeout(() => { this._lcdPending = false; this._renderLcd(); }, 40);
   }
 
-  // Render the first 16 columns of each MCU row onto the AlphaTrack's 16x2 LCD, writing
-  // only the 4-char cells that actually changed (top row -> cells 0-3, bottom -> 4-7).
+  // Show the SELECTED strip on the AlphaTrack's 16x2 LCD: its NAME on line 0, its changing
+  // parameter/value on line 1. Each MCU strip is 7 chars wide (8 strips x 7 = 56), so strip S
+  // is at columns [S*7 .. S*7+6] — top row = name, bottom row = the value Logic updates live.
+  // Writes only the 4-char cells that actually changed.
   _renderLcd() {
+    const grab = (base) => {
+      let out = '';
+      for (let i = 0; i < 7; i++) { const c = this._mcu[base + i]; out += (c >= 0x20 && c < 0x7f) ? String.fromCharCode(c) : ' '; }
+      return out;
+    };
+    const s = this._selectedStrip;
+    const rows = [grab(s * 7).padEnd(16).slice(0, 16), grab(56 + s * 7).padEnd(16).slice(0, 16)];
     for (let cell = 0; cell < 8; cell++) {
-      const base = cell < 4 ? cell * 4 : 56 + (cell - 4) * 4;
-      let s = '';
-      for (let i = 0; i < 4; i++) { const c = this._mcu[base + i]; s += (c >= 0x20 && c < 0x7f) ? String.fromCharCode(c) : ' '; }
-      if (s !== this._cells[cell]) { this._cells[cell] = s; this.source.writeLcdCell(cell, s); }
+      const text = rows[cell < 4 ? 0 : 1].slice((cell % 4) * 4, (cell % 4) * 4 + 4);
+      if (text !== this._cells[cell]) { this._cells[cell] = text; this.source.writeLcdCell(cell, text); }
     }
   }
 
