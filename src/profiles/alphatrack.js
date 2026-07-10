@@ -34,6 +34,10 @@ module.exports = {
     buttonsByte1: { 0x01: 'TRACKNEXT' }, // byte 1 bit 0 = physical RIGHT (►) track arrow
     fader: 6,   // fader position, 8-bit high byte (0..255) — CONFIRMED via slide capture
     aux: 7,     // touch / aux — flickers 0/40/80/c0; semantics TBD
+    // Rotary encoders: each is a SIGNED relative delta in its own byte (0x01=+1 CW, 0xff=-1
+    // CCW, pulses back to 0 per click) — CONFIRMED via tap capture 2026-07-09. Their touch
+    // sensors are TOUCH1/2/3 in the button word (0x08/0x10/0x20).
+    encoders: [8, 9, 10],
     footer: 11, // constant footer (0x38 / 0x58 seen)
   },
 

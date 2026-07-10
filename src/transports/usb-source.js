@@ -133,7 +133,16 @@ class UsbSource extends EventEmitter {
       }
     }
 
-    // Encoders + fader-touch: byte 7 semantics not yet mapped — intentionally not emitted.
+    // Encoders — each byte holds a SIGNED relative delta for one encoder (per-report, not a
+    // state: 0x01=+1, 0xff=-1, cleared to 0 after each report). Emit on every non-zero report
+    // so fast turns aren't dropped. Touch is TOUCH1/2/3 in the button word.
+    const enc = f.encoders;
+    if (enc) {
+      for (let i = 0; i < enc.length; i++) {
+        const raw = p[enc[i]];
+        if (raw !== 0) this.emit('encoder', { index: i, delta: raw < 0x80 ? raw : raw - 0x100 });
+      }
+    }
   }
 
   _buttonWord(pkt) {

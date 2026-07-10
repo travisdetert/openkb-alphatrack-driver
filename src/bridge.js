@@ -73,7 +73,14 @@ class Bridge {
       this._beginTouch(); // tell the DAW the user is holding the fader (see below)
       this.sink.send([MCU.PITCH_BEND, ...to14bit(e.position, this.profile.fader.inputMax)]);
     });
-    this.source.on('encoder', (e) => this.sink.send([MCU.CC, 0x10, vpotRelative(e.delta)]));
+    this.source.on('encoder', (e) => {
+      // MCU V-Pot rotation for the SELECTED strip (CC 0x10 + channel; relative value: bit6 =
+      // direction, bits0-5 = ticks). MCU exposes one V-Pot per track, so all three encoders
+      // drive the selected track's V-Pot; the PAN/SEND/EQ/PLUGIN buttons reassign it.
+      // NOTE: Logic currently ignores this rotation (verified: its V-Pot ring feedback stays
+      // frozen while faders/notes work) — the exact format/handshake it wants is still open.
+      this.sink.send([MCU.CC, 0x10 + this._selectedStrip, vpotRelative(e.delta)]);
+    });
     this.source.on('button', (e) => {
       const note = BUTTON_TO_NOTE[e.name];
       if (note === undefined) return this._todo(`button:${e.name}`);
