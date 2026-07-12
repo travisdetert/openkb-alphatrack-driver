@@ -39,10 +39,11 @@ const NOTE_TO_LIGHT = {
 };
 
 class Bridge {
-  constructor({ source, sink, profile }) {
+  constructor({ source, sink, profile, dashboard }) {
     this.source = source;
     this.sink = sink;
     this.profile = profile;
+    this.dashboard = dashboard || null; // live conceptual-device view (optional)
     this._warned = new Set();
     this._touching = false;   // is the user currently holding the fader?
     this._touchTimer = null;
@@ -65,6 +66,7 @@ class Bridge {
     this._selectedStrip = 0;
     this._stripFader = new Array(16).fill(null);
     this._stripLed = Array.from({ length: 8 }, () => [false, false, false]); // [rec,solo,mute]
+    this._vpotRings = new Array(8).fill(null); // Logic's V-Pot ring feedback (CC 0x30-0x37), for the dashboard
   }
 
   start() {
@@ -72,16 +74,20 @@ class Bridge {
     this.source.on('fader', (e) => {
       this._beginTouch(); // tell the DAW the user is holding the fader (see below)
       this.sink.send([MCU.PITCH_BEND, ...to14bit(e.position, this.profile.fader.inputMax)]);
+      this._pub({ faderInput: e.position });
     });
     this.source.on('encoder', (e) => {
-      // MCU V-Pot rotation for the SELECTED strip (CC 0x10 + channel; relative value: bit6 =
-      // direction, bits0-5 = ticks). MCU exposes one V-Pot per track, so all three encoders
-      // drive the selected track's V-Pot; the PAN/SEND/EQ/PLUGIN buttons reassign it.
-      // NOTE: Logic currently ignores this rotation (verified: its V-Pot ring feedback stays
-      // frozen while faders/notes work) — the exact format/handshake it wants is still open.
-      this.sink.send([MCU.CC, 0x10 + this._selectedStrip, vpotRelative(e.delta)]);
+      // The 3 encoders ARE V-Pots 1/2/3 (CC 0x10/0x11/0x12; relative value: bit6 = direction,
+      // bits0-5 = ticks). The PAN/SEND/EQ/PLUG-IN/AUTO buttons are the V-Pot ASSIGNMENT — in
+      // EQ / Plug-in modes Logic focuses all V-Pots on the SELECTED channel's parameters, so
+      // encoder 1/2/3 -> that plugin/EQ's param 1/2/3 (the AlphaTrack's native "3 knobs follow
+      // the plugin" behaviour). In Pan/Send modes they're per-channel.
+      const cc = 0x10 + (e.index & 0x07);
+      this.sink.send([MCU.CC, cc, vpotRelative(e.delta)]);
+      this._pub({ lastEncoder: { index: e.index, delta: e.delta, cc } });
     });
     this.source.on('button', (e) => {
+      this._pub({ lastButton: { name: e.name, pressed: e.pressed } });
       const note = BUTTON_TO_NOTE[e.name];
       if (note === undefined) return this._todo(`button:${e.name}`);
       this.sink.send([MCU.NOTE_ON, note, e.pressed ? 0x7f : 0x00]);
@@ -105,6 +111,8 @@ class Bridge {
 
   stop() { if (this._motorTimer) clearInterval(this._motorTimer); this._motorTimer = null; }
 
+  _pub(partial) { if (this.dashboard) this.dashboard.update(partial); }
+
   // Infer fader touch from movement. MCU surfaces send a touch note so the DAW hands
   // fader control to the user; without it the DAW keeps driving the motor to its own
   // position and the fader fights you back to the bottom. We send touch-on on the first
@@ -113,11 +121,13 @@ class Bridge {
     if (!this._touching) {
       this._touching = true;
       this.sink.send([MCU.NOTE_ON, FADER_TOUCH_NOTE, 0x7f]);
+      this._pub({ touching: true });
     }
     clearTimeout(this._touchTimer);
     this._touchTimer = setTimeout(() => {
       this._touching = false;
       this.sink.send([MCU.NOTE_ON, FADER_TOUCH_NOTE, 0x00]);
+      this._pub({ touching: false });
     }, 250);
   }
 
@@ -128,17 +138,27 @@ class Bridge {
       // streams whatever _faderTarget holds; storing one steady target avoids chatter.
       if (fb.channel != null) this._stripFader[fb.channel] = fb.value14;
       if (fb.channel === this._selectedStrip) this._setFaderTarget(fb.value14);
+      this._pub({ stripFaders: this._stripFader.slice(0, 9) });
     } else if (fb.kind === 'led') {
       this._applyLed(fb.note, fb.on);
     } else if (fb.kind === 'lcd') {
       this._updateLcd(fb.offset, fb.bytes);
-    } else {
-      this._todo('feedback:raw');
+    } else if (fb.kind === 'raw') {
+      // V-Pot LED-ring feedback from Logic: CC 0x30-0x37 = the ring for strips 0-7. Track it
+      // for the dashboard — it reveals which physical strip Logic actually drives per track.
+      const b = fb.bytes;
+      if (b && (b[0] & 0xf0) === 0xb0 && b[1] >= 0x30 && b[1] <= 0x37) {
+        this._vpotRings[b[1] - 0x30] = b[2];
+        this._pub({ vpotRings: this._vpotRings.slice() });
+      } else {
+        this._todo('feedback:raw');
+      }
     }
   }
 
   _setFaderTarget(value14) {
     this._faderTarget = Math.round((value14 / 0x3fff) * this.profile.fader.max);
+    this._pub({ faderTarget: this._faderTarget });
   }
 
   // MCU notes 0..31 are per-strip: 0-7 rec-arm, 8-15 solo, 16-23 mute, 24-31 SELECT (strip =
@@ -169,6 +189,7 @@ class Bridge {
     if (this._lightState[name] === on) return;
     this._lightState[name] = on;
     this.source.setLightByName(name, on);
+    this._pub({ lights: { [name]: on } });
   }
 
   // Selection changed → reflect the newly-selected strip on our fader + 3 LEDs + LCD from cache.
@@ -177,6 +198,7 @@ class Bridge {
     if (this._stripFader[s] != null) this._setFaderTarget(this._stripFader[s]);
     for (let func = 0; func < 3; func++) this._setStripLed(func, this._stripLed[s][func]);
     this._scheduleLcd(); // repaint the LCD with the newly-selected strip's name/value
+    this._pub({ selectedStrip: s });
   }
 
   // Merge an MCU display update into the mirror, then re-render (coalesced ~40ms).
@@ -207,6 +229,7 @@ class Bridge {
       const text = rows[cell < 4 ? 0 : 1].slice((cell % 4) * 4, (cell % 4) * 4 + 4);
       if (text !== this._cells[cell]) { this._cells[cell] = text; this.source.writeLcdCell(cell, text); }
     }
+    this._pub({ lcd: rows });
   }
 
   _todo(key) {

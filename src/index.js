@@ -7,6 +7,9 @@ const profile = require('./profiles/alphatrack');
 const UsbSource = require('./transports/usb-source');
 const MidiSink = require('./transports/midi-sink');
 const Bridge = require('./bridge');
+const { createDashboard } = require('./dashboard');
+
+const DASHBOARD_PORT = 8733;
 
 const verbose = process.argv.includes('--verbose') || process.argv.includes('--dev');
 const log = (...a) => console.log(new Date().toISOString(), ...a);
@@ -17,7 +20,8 @@ async function main() {
 
   const source = new UsbSource(profile);
   const sink = new MidiSink(profile);
-  const bridge = new Bridge({ source, sink, profile });
+  const dashboard = createDashboard(DASHBOARD_PORT, log);
+  const bridge = new Bridge({ source, sink, profile, dashboard });
 
   source.on('error', (e) => log('[usb] error:', e.message));
   sink.on('error', (e) => log('[midi] error:', e.message));
@@ -37,6 +41,7 @@ async function main() {
     log(`received ${sig}, shutting down`);
     try { await source.disconnect(); } catch (e) { log('disconnect error:', e.message); }
     try { await sink.close(); } catch (e) { log('midi close error:', e.message); }
+    try { bridge.stop(); dashboard.close(); } catch (e) { log('dashboard close error:', e.message); }
     process.exit(0);
   };
   process.on('SIGINT', () => shutdown('SIGINT'));

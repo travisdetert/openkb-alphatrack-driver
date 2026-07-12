@@ -5,7 +5,9 @@
 # openkb-alphatrack-driver — Charter
 
 **Status:** Usable
-**Updated:** 2026-07-07
+**Updated:** 2026-07-12
+<!-- Full per-control status: docs/FUNCTIONALITY.md -->
+
 
 ## Goal
 Recover the full capability of the discontinued **Frontier Design AlphaTrack** —
