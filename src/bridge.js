@@ -26,7 +26,8 @@ const BUTTON_TO_NOTE = {
   // modifiers / misc
   SHIFT: 0x46, FLIP: 0x32, AUTO: 0x4a,
 };
-const FADER_TOUCH_NOTE = 0x68; // MCU: touch of fader 1
+const FADER_TOUCH_NOTE = 0x68; // MCU: touch of fader 1 (fader N = 0x68 + N)
+const PER_STRIP_BUTTONS = new Set(['TRACKREC', 'TRACKSOLO', 'TRACKMUTE']); // act on the selected strip
 
 // DAW → device: MCU note the DAW lights -> AlphaTrack LED name (LightID). Lets Logic's
 // mute/solo/rec/automation state light the matching LED on the surface.
@@ -73,7 +74,9 @@ class Bridge {
     // --- device → DAW ---
     this.source.on('fader', (e) => {
       this._beginTouch(); // tell the DAW the user is holding the fader (see below)
-      this.sink.send([MCU.PITCH_BEND, ...to14bit(e.position, this.profile.fader.inputMax)]);
+      // Send on the SELECTED strip's channel so moving the fader controls the track we're
+      // showing — not always strip 0. (Feedback already follows the selected strip.)
+      this.sink.send([MCU.PITCH_BEND | this._selectedStrip, ...to14bit(e.position, this.profile.fader.inputMax)]);
       this._pub({ faderInput: e.position });
     });
     this.source.on('encoder', (e) => {
@@ -88,8 +91,11 @@ class Bridge {
     });
     this.source.on('button', (e) => {
       this._pub({ lastButton: { name: e.name, pressed: e.pressed } });
-      const note = BUTTON_TO_NOTE[e.name];
+      let note = BUTTON_TO_NOTE[e.name];
       if (note === undefined) return this._todo(`button:${e.name}`);
+      // Channel-strip buttons (rec/solo/mute) act on the SELECTED strip so they hit the same
+      // track the LEDs/fader show. Transport, modes, F-keys are global — sent as-is.
+      if (PER_STRIP_BUTTONS.has(e.name)) note += this._selectedStrip;
       this.sink.send([MCU.NOTE_ON, note, e.pressed ? 0x7f : 0x00]);
     });
 
@@ -120,13 +126,14 @@ class Bridge {
   _beginTouch() {
     if (!this._touching) {
       this._touching = true;
-      this.sink.send([MCU.NOTE_ON, FADER_TOUCH_NOTE, 0x7f]);
+      this._touchStrip = this._selectedStrip; // hold on/off must reference the same fader
+      this.sink.send([MCU.NOTE_ON, FADER_TOUCH_NOTE + this._touchStrip, 0x7f]);
       this._pub({ touching: true });
     }
     clearTimeout(this._touchTimer);
     this._touchTimer = setTimeout(() => {
       this._touching = false;
-      this.sink.send([MCU.NOTE_ON, FADER_TOUCH_NOTE, 0x00]);
+      this.sink.send([MCU.NOTE_ON, FADER_TOUCH_NOTE + (this._touchStrip || 0), 0x00]);
       this._pub({ touching: false });
     }, 250);
   }
