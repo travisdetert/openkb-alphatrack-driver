@@ -22,7 +22,7 @@ reconnect cycles, also reset the CS prefs (`~/Library/Preferences/com.apple.logi
 | **Transport: STOP / PLAY / REC** | ✅ | Control Logic's transport — once installed as **main** (see setup above). |
 | **Encoders → V-Pots** | ✅ | Adjust the selected track's params; PAN mode confirmed. The PAN/SEND/EQ/PLUG-IN buttons reassign what they control. |
 | Rewind / FF / END | 🔭 | Backlog — separate nav area, not yet mapped. |
-| **Mode** (PAN/SEND/EQ/PLUG-IN/AUTO) | ➖ | PAN confirmed (assigns V-Pots to pan); others same mechanism, unconfirmed. |
+| **Mode** (PAN/SEND/EQ/PLUG-IN/AUTO) | ✅ | Reassign what the V-Pots control; the assignment **indicator LEDs** light to match (Logic feedback confirmed). |
 | **F1–F4 / SHIFT / FLIP / LOOP** | ➖ | Mapped; effects unconfirmed. |
 | **Encoder touch / fader touch** | ➖ | Encoder touch decoded (unused); fader touch inferred from movement. |
 
@@ -33,6 +33,7 @@ reconnect cycles, also reset the CS prefs (`~/Library/Preferences/com.apple.logi
 | **Motor fader** follows selected track | ✅ | 8-bit, full travel, smooth. |
 | **MUTE / SOLO / REC LEDs** follow selection | ✅ | REC de-blinked (arm blink → solid). |
 | **LCD** name + live value | ✅ | Follows selection; reflects activity. |
+| **V-Pot assignment indicator LEDs** (PAN/SEND/EQ/PLUG-IN) | ✅ | Light to show the active encoder mode. |
 
 ## Core
 
