@@ -1,46 +1,54 @@
 # AlphaTrack driver — functionality matrix
 
-Per-control status, **re-verified control-by-control on hardware in Logic Pro 2026-07-13**
-(after resetting all "it works" assumptions). Legend: ✅ verified working · ❌ verified not
-working · ⚠️ caveat · ➖ wired but not yet confirmed.
+Per-control status, verified control-by-control on hardware in Logic Pro (2026-07-13).
+Legend: ✅ verified working · ⚠️ caveat · ➖ wired but not yet confirmed · 🔭 backlog.
+
+## ⚙️ Required Logic setup (important)
+
+Logic must install the surface as a **main Mackie Control**, *not* an Extender. If Logic
+auto-detects it as an "Extender (XT)", **transport and the master section won't work** (an
+extender has channel strips + V-Pots but no transport). Fix in **Settings → Control Surfaces
+→ Setup**: delete the auto-detected device, **New → Install… → Mackie Designs → "Mackie
+Control"** (not Extender), and set both its In/Out ports to **"AlphaTrack MCU."** After many
+reconnect cycles, also reset the CS prefs (`~/Library/Preferences/com.apple.logic.pro.cs`).
 
 ## Input — touch the AlphaTrack, Logic responds (device → Logic)
 
 | Control | Status | Notes |
 |---|---|---|
-| **Fader** → volume | ✅ | Moves the **selected** track's volume (input now routes on the selected strip). |
-| **MUTE / SOLO / REC** | ✅ | Act on the **selected** track; LCD reflects it. |
-| **◄ / ► TRACK** → navigate selection | ✅ | Both directions move Logic's selection (send SELECT for the adjacent strip); the surface follows. Right arrow = `TRACKRIGHT` (`0x00020000`) and is **reliable** — the earlier "worn contact" call was wrong. Works within the current 8-track bank. |
-| **Transport** (RWD/FF/STOP/PLAY/REC) | ⚠️ | Buttons **decode correctly** (STOP = byte 2 `0x10`, PLAY `0x08`, etc. — the earlier "weak signal" was just intermittent presses, confirmed via the dashboard bytestream) and send MCU transport notes `0x5b–0x5f`. But **Logic ignores** the transport notes (playhead doesn't move) — same class as V-Pots (open item #1). |
-| **Encoders** → V-Pots | ❌ | Input decoded perfectly (bytes 8/9/10, signed). But Logic **ignores** our V-Pot CC (correct format, ring feedback stays frozen). Root cause open. |
-| **Mode** (PAN/SEND/EQ/PLUG-IN/AUTO) | ➖ | Fire and send the V-Pot-assignment notes; effect unconfirmed (blocked on V-Pots). |
-| **F1–F4 / SHIFT / FLIP / LOOP** | ➖ | Mapped; individual effects unconfirmed. |
+| **Fader** → volume | ✅ | Selected track. |
+| **MUTE / SOLO / REC** | ✅ | Selected track; LCD reflects it. |
+| **◄ / ► TRACK** → navigate selection | ✅ | Both directions; surface follows (within the 8-track bank). Right arrow = `TRACKRIGHT`, reliable. |
+| **Transport: STOP / PLAY / REC** | ✅ | Control Logic's transport — once installed as **main** (see setup above). |
+| **Encoders → V-Pots** | ✅ | Adjust the selected track's params; PAN mode confirmed. The PAN/SEND/EQ/PLUG-IN buttons reassign what they control. |
+| Rewind / FF / END | 🔭 | Backlog — separate nav area, not yet mapped. |
+| **Mode** (PAN/SEND/EQ/PLUG-IN/AUTO) | ➖ | PAN confirmed (assigns V-Pots to pan); others same mechanism, unconfirmed. |
+| **F1–F4 / SHIFT / FLIP / LOOP** | ➖ | Mapped; effects unconfirmed. |
 | **Encoder touch / fader touch** | ➖ | Encoder touch decoded (unused); fader touch inferred from movement. |
 
 ## Feedback — Logic's state shows on the AlphaTrack (Logic → device)
 
 | Feedback | Status | Notes |
 |---|---|---|
-| **Motor fader** follows selected track | ✅ | 8-bit, full travel, smooth (send-on-change). |
-| **MUTE / SOLO / REC LEDs** follow selection | ✅ | REC de-blinked (record-arm blink debounced to a solid state). |
-| **LCD** name + live value | ✅ | Follows selection; reflects mute/solo/rec activity. 7-char name (MCU limit). |
+| **Motor fader** follows selected track | ✅ | 8-bit, full travel, smooth. |
+| **MUTE / SOLO / REC LEDs** follow selection | ✅ | REC de-blinked (arm blink → solid). |
+| **LCD** name + live value | ✅ | Follows selection; reflects activity. |
 
 ## Core
 
 | Item | Status | Notes |
 |---|---|---|
-| Follow-selection coherent (input **and** feedback on the same track) | ✅ | The foundational fix this session. |
-| MCU handshake / recognized as Mackie Control | ✅ | |
-| Virtual MIDI port | ✅ | |
-| Fader-motor position encoding | ✅ | 8-bit. |
-| Live dashboard (`localhost:8733`) | ✅ | Conceptual mirror + MCU debug panel. |
+| Follow-selection coherent (input **and** feedback on the same track) | ✅ | |
+| **Button registration** | ✅ | Interrupt endpoint polled continuously (8 transfers @ 10 ms). The old "flaky/worn" buttons were **fast presses dropped by the poll** — not hardware. |
+| MCU handshake / recognized as **main** Mackie Control | ✅ | Answer-only handshake (no double-registration). |
+| Virtual MIDI port · Fader-motor encoding · Live dashboard (`:8733`, with raw bytestream) | ✅ | |
 | USB claim | ⚠️ | No auto-reconnect — replug needs a manual restart. |
 
-## Open items (priority order)
+## Open items
 
-1. **Logic ignores our V-Pot CC *and* transport notes** (but accepts faders + channel/select
-   notes) — a shared root cause, likely how Logic classifies our surface (main vs. extender /
-   device-type / port setup). Under research.
+1. **Auto-declare "main"** in the handshake so Logic doesn't need the manual main-vs-extender
+   setup (device-id / version-reply — the exact trigger is undocumented).
 2. **USB auto-reconnect** — self-heal on replug.
-3. **Track nav past the 8-bank** — bank-shift at the edges.
-4. **Mode / plugin V-Pot workflow** (blocked on #1).
+3. **Rewind / FF / END** navigation (🔭 backlog).
+4. **Track nav past the 8-bank** — bank-shift at the edges.
+5. Confirm the remaining buttons (SEND/EQ/PLUG-IN modes, F-keys, FLIP, LOOP, SHIFT).
