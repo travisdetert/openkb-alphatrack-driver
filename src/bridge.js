@@ -115,7 +115,11 @@ class Bridge {
     }, 25);
   }
 
-  stop() { if (this._motorTimer) clearInterval(this._motorTimer); this._motorTimer = null; }
+  stop() {
+    if (this._motorTimer) clearInterval(this._motorTimer);
+    clearTimeout(this._recOffTimer);
+    this._motorTimer = null; this._recOffTimer = null;
+  }
 
   _pub(partial) { if (this.dashboard) this.dashboard.update(partial); }
 
@@ -189,12 +193,31 @@ class Bridge {
     this._setLight(light, on);
   }
 
-  _setStripLed(func, on) { this._setLight(['TRACKREC', 'TRACKSOLO', 'TRACKMUTE'][func], on); }
+  _setStripLed(func, on) {
+    // Solo/mute are solid states — pass straight through. Rec-arm, though, Logic transmits as
+    // a BLINK (rapid on/off) for armed tracks; forwarding it 1:1 makes our one REC LED flicker
+    // and stick "on". Debounce the OFF so armed (still blinking) = solid on, and only a
+    // sustained off (genuinely un-armed) clears it.
+    if (func === 0) return this._setRecLed(on);
+    this._setLight(['TRACKREC', 'TRACKSOLO', 'TRACKMUTE'][func], on);
+  }
+
+  _setRecLed(on) {
+    if (on) {
+      clearTimeout(this._recOffTimer); this._recOffTimer = null;
+      this._setLight('TRACKREC', true);
+    } else if (!this._recOffTimer) {
+      this._recOffTimer = setTimeout(() => { this._recOffTimer = null; this._setLight('TRACKREC', false); }, 600);
+    }
+  }
 
   // De-duplicated LED write — skip Logic's redundant refreshes (it re-blinks constantly).
   _setLight(name, on) {
     if (this._lightState[name] === on) return;
     this._lightState[name] = on;
+    if (process.env.LED_DIAG && (name === 'TRACKREC' || name === 'TRACKSOLO' || name === 'TRACKMUTE')) {
+      console.log(`[led] ${name}=${on} (selStrip ${this._selectedStrip})`);
+    }
     this.source.setLightByName(name, on);
     this._pub({ lights: { [name]: on } });
   }
