@@ -77,7 +77,11 @@ class UsbSource extends EventEmitter {
     this._in.on('data', (data) => this._onPacket(data));
     this._in.on('error', (err) => this.emit('error', err));
     const size = this._in.descriptor.wMaxPacketSize || 64;
-    this._in.startPoll(1, size);
+    // Keep MANY transfers in flight so the interrupt IN endpoint is polled continuously. With
+    // only 1 transfer, the gap between one completing and the next being resubmitted drops
+    // fast (<~50ms) button presses that go down+up between polls — the "flaky button" bug.
+    console.log(`[usb] input endpoint bInterval=${this._in.descriptor.bInterval}ms; polling with 8 transfers`);
+    this._in.startPoll(8, size);
   }
 
   async _runInit() {

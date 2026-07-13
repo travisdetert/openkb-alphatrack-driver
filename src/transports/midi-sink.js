@@ -48,8 +48,9 @@ class MidiSink extends EventEmitter {
     this._in.on('message', (_dt, msg) => this._decode(msg));
     this._in.openVirtualPort(PORT_NAME);
 
-    // Announce ourselves proactively too (some DAWs wait for the surface to speak first).
-    this._sysex(DEV_MCU, CMD.HOST_CONN_QUERY, [...SERIAL, ...CHALLENGE]);
+    // Answer Logic's Device Query only (see _decode) — do NOT also push an unsolicited Host
+    // Connection Query. Announcing while Logic is scanning can double-register the surface,
+    // which is a known way to leave it without an active master section (no transport/V-Pots).
   }
 
   send(bytes) {
