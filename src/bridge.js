@@ -110,6 +110,9 @@ class Bridge {
       this.sink.send([MCU.NOTE_ON, note, e.pressed ? 0x7f : 0x00]);
     });
 
+    // Raw input frame → dashboard bytestream (decode any button live, no tap needed).
+    this.source.on('packet', (bytes) => this._pub({ packet: bytes }));
+
     // --- DAW → device ---
     this.sink.on('feedback', (fb) => this._applyFeedback(fb));
 

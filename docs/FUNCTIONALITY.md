@@ -1,51 +1,45 @@
 # AlphaTrack driver — functionality matrix
 
-Status of every control path as of 2026-07-12, verified on hardware in Logic Pro.
-Legend: ✅ works · ⚠️ works with a caveat · ❌ not working · ➖ wired but unconfirmed.
+Per-control status, **re-verified control-by-control on hardware in Logic Pro 2026-07-13**
+(after resetting all "it works" assumptions). Legend: ✅ verified working · ❌ verified not
+working · ⚠️ caveat · ➖ wired but not yet confirmed.
 
-## Input — you touch the AlphaTrack, Logic responds (device → Logic)
+## Input — touch the AlphaTrack, Logic responds (device → Logic)
 
 | Control | Status | Notes |
 |---|---|---|
-| **Fader** → track volume | ✅ | Moving the fader changes Logic's volume. |
-| **REC / SOLO / MUTE** buttons | ⚠️ | Work, **but sent on the fixed first bank strip (strip 0), not the selected strip** — so they only affect the *selected* track when it happens to sit at bank position 0. Output should follow selection like feedback does (see Known gaps). |
-| **◄ TRACK** (left) | ✅ | Banks / selects. |
-| **► TRACK** (right) | ⚠️ | Worn/intermittent physical contact on this unit — fires ~1 in 5. Hardware, not code. |
-| **Transport** (PLAY/STOP/REW/FF/REC/LOOP) | ❌ | The bottom-row transport buttons **don't register as input events** — need to re-confirm their decode (they matched earlier during byte-mapping, so likely a decode edge or this unit's buttons). |
-| **Encoders** → V-Pots | ❌ | Input decoded perfectly (bytes 8/9/10, signed deltas). But Logic **ignores our V-Pot CC** — its ring feedback stays frozen while faders/notes are processed. Correct byte format (verified vs. working MCU implementations); the reason Logic won't act on it is still open. |
-| **Mode** buttons (PAN/SEND/EQ/PLUG-IN/AUTO) | ➖ | Send the MCU V-Pot-assignment notes; effect unconfirmed (blocked on V-Pots). Intended: assign the 3 encoders to pan / send / EQ / **loaded-plugin** params of the selected track. |
-| **F1–F4 / SHIFT / FLIP / LOOP** | ➖ | Mapped to MCU notes; individual effects unconfirmed. |
-| **Encoder touch** (TOUCH1/2/3) | ➖ | Decoded (button word), not yet mapped to MCU V-Pot touch. |
-| **Fader touch** | ✅ | Inferred from fader movement (250 ms) to hand off the motor. Real byte-7 touch is a follow-up. |
+| **Fader** → volume | ✅ | Moves the **selected** track's volume (input now routes on the selected strip). |
+| **MUTE / SOLO / REC** | ✅ | Act on the **selected** track; LCD reflects it. |
+| **◄ / ► TRACK** → navigate selection | ✅ | Both directions move Logic's selection (send SELECT for the adjacent strip); the surface follows. Right arrow = `TRACKRIGHT` (`0x00020000`) and is **reliable** — the earlier "worn contact" call was wrong. Works within the current 8-track bank. |
+| **Transport** (RWD/FF/STOP/PLAY/REC) | ❌ | Bottom-row buttons produce a weak, non-distinct signal (byte-1 `0x01`, ~1-in-10; STOP and PLAY indistinguishable). Needs a focused reverse-engineering pass — cause (encoding vs. worn contacts) not yet proven. |
+| **Encoders** → V-Pots | ❌ | Input decoded perfectly (bytes 8/9/10, signed). But Logic **ignores** our V-Pot CC (correct format, ring feedback stays frozen). Root cause open. |
+| **Mode** (PAN/SEND/EQ/PLUG-IN/AUTO) | ➖ | Fire and send the V-Pot-assignment notes; effect unconfirmed (blocked on V-Pots). |
+| **F1–F4 / SHIFT / FLIP / LOOP** | ➖ | Mapped; individual effects unconfirmed. |
+| **Encoder touch / fader touch** | ➖ | Encoder touch decoded (unused); fader touch inferred from movement. |
 
 ## Feedback — Logic's state shows on the AlphaTrack (Logic → device)
 
 | Feedback | Status | Notes |
 |---|---|---|
-| **Motor fader** follows selected track | ✅ | 8-bit position, full travel, smooth (send-on-change). Solved. |
-| **MUTE / SOLO / REC LEDs** follow selected track | ✅ | |
-| **LCD**: selected track name + live value | ✅ | 7-char name (Logic's MCU truncation). |
-| **Follows track selection** | ✅ | Software follow via MCU SELECT notes — behaves as a one-channel surface without needing Logic's follows-selection preference. |
-| Record-arm LED blink | ✅ | Mirrors Logic's armed-track blink. |
-| V-Pot ring / VU meters | ➖ | Received from Logic; unused (AlphaTrack has no ring LEDs). |
+| **Motor fader** follows selected track | ✅ | 8-bit, full travel, smooth (send-on-change). |
+| **MUTE / SOLO / REC LEDs** follow selection | ✅ | REC de-blinked (record-arm blink debounced to a solid state). |
+| **LCD** name + live value | ✅ | Follows selection; reflects mute/solo/rec activity. 7-char name (MCU limit). |
 
 ## Core
 
 | Item | Status | Notes |
 |---|---|---|
-| USB raw-interface claim | ⚠️ | Works; **no auto-reconnect** — unplug/replug needs a manual driver restart. |
+| Follow-selection coherent (input **and** feedback on the same track) | ✅ | The foundational fix this session. |
 | MCU handshake / recognized as Mackie Control | ✅ | |
-| Virtual MIDI port ("AlphaTrack MCU") | ✅ | |
-| Fader-motor position encoding | ✅ | 8-bit value in byte 2 — solved. |
-| Live dashboard (`localhost:8733`) | ✅ | Conceptual device mirror + MCU debug panel. |
+| Virtual MIDI port | ✅ | |
+| Fader-motor position encoding | ✅ | 8-bit. |
+| Live dashboard (`localhost:8733`) | ✅ | Conceptual mirror + MCU debug panel. |
+| USB claim | ⚠️ | No auto-reconnect — replug needs a manual restart. |
 
-## Known gaps / open items
+## Open items (priority order)
 
-1. **Output doesn't follow selection.** Feedback follows the selected strip, but input
-   (fader, mute/solo/rec) is hardcoded to bank strip 0. Fix: route all output on
-   `selectedStrip` (like the encoder now does) so interacting always affects the selected
-   track.
-2. **V-Pot input ignored by Logic** — format is correct, Logic won't act on it. Root cause open.
-3. **Transport buttons** don't fire as input — re-verify decode.
-4. **USB auto-reconnect** — self-heal on replug (macOS self-healing pattern).
-5. **Encoder → plugin params** — the PAN/SEND/EQ/PLUG-IN mode workflow (blocked on #2).
+1. **V-Pot input ignored by Logic** — correct format, Logic won't act. Root cause open.
+2. **Transport buttons** — weak/ambiguous byte-1 signal; focused RE needed (encoding vs. hardware).
+3. **USB auto-reconnect** — self-heal on replug.
+4. **Track nav past the 8-bank** — bank-shift at the edges.
+5. **Mode / plugin V-Pot workflow** (blocked on #1).

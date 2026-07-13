@@ -18,6 +18,7 @@ function createDashboard(port, log) {
     vpotRings: new Array(8).fill(null),   // CC 0x30..0x37
     lastEncoder: null,   // { index, delta, cc }
     lastButton: null,    // { name, pressed }
+    packet: null,        // raw 12-byte input frame
   };
   const clients = new Set();
   let pending = null;
@@ -105,6 +106,12 @@ const PAGE = `<!doctype html><html><head><meta charset="utf-8"><title>AlphaTrack
   .meta{margin-top:10px;font:12px/1.5 "SF Mono",Menlo,monospace;color:#aeb4c4}
   .meta b{color:#fff}
   .status{font-size:11px;color:#6b7285;margin-top:6px}
+  .bytes{display:flex;gap:3px;margin-top:6px}
+  .byte{text-align:center;font:11px/1.3 "SF Mono",Menlo,monospace}
+  .byte .i{color:#5a6072;font-size:9px}
+  .byte .v{background:#12141a;border:1px solid #333846;border-radius:3px;padding:3px 0;width:24px;color:#8890a2}
+  .byte.nz .v{color:#cdd3e2}
+  .byte.chg .v{background:#3a2018;border-color:var(--lit);color:#ffd9cf}
 </style></head><body>
 <h1>AlphaTrack — live conceptual mirror <span id="conn" class="status">connecting…</span></h1>
 <div class="wrap">
@@ -143,6 +150,8 @@ const PAGE = `<!doctype html><html><head><meta charset="utf-8"><title>AlphaTrack
     <div class="meta">last encoder: <b id="lastenc">–</b></div>
     <div class="meta">last button: <b id="lastbtn">–</b></div>
     <div class="status">Turn an encoder / move faders in Logic and watch which strip lights up.</div>
+    <div class="status" style="margin-top:10px">raw input frame — changed bytes lit (press any button to decode it):</div>
+    <div class="bytes" id="bytes"></div>
   </div>
 </div>
 <script>
@@ -157,6 +166,9 @@ const PAGE = `<!doctype html><html><head><meta charset="utf-8"><title>AlphaTrack
   mk(document.getElementById('transport'),TR);
   var tb=document.getElementById('strips');
   for(var i=0;i<8;i++){var tr=document.createElement('tr');tr.id='s'+i;tr.innerHTML='<td>'+i+'</td><td id="sf'+i+'">–</td><td id="sr'+i+'">–</td>';tb.appendChild(tr);}
+  var bytesEl=document.getElementById('bytes');
+  for(var b=0;b<12;b++){var bd=document.createElement('div');bd.className='byte';bd.id='byte'+b;bd.innerHTML='<div class="i">'+b+'</div><div class="v" id="by'+b+'">00</div>';bytesEl.appendChild(bd);}
+  var lastPkt=[];
   function led(id,on){var e=document.getElementById(id);if(e)e.classList.toggle('on',!!on);}
   function render(s){
     // fader
@@ -185,6 +197,7 @@ const PAGE = `<!doctype html><html><head><meta charset="utf-8"><title>AlphaTrack
     document.getElementById('selstrip').textContent=s.selectedStrip;
     if(s.lastEncoder)document.getElementById('lastenc').textContent='enc'+s.lastEncoder.index+' \\u0394'+s.lastEncoder.delta+' \\u2192 CC '+s.lastEncoder.cc+' (V-Pot '+(s.lastEncoder.cc-15)+')';
     if(s.lastButton)document.getElementById('lastbtn').textContent=s.lastButton.name+' '+(s.lastButton.pressed?'\\u25cf down':'up');
+    if(s.packet){for(var b=0;b<12;b++){var v=s.packet[b]||0;document.getElementById('by'+b).textContent=('0'+v.toString(16)).slice(-2);var el=document.getElementById('byte'+b);el.classList.toggle('nz',v!==0);el.classList.toggle('chg',lastPkt.length===12&&lastPkt[b]!==v);}lastPkt=s.packet.slice();}
   }
   var es=new EventSource('/events');
   es.onmessage=function(e){document.getElementById('conn').textContent='\\u25cf live';document.getElementById('conn').style.color='#39d98a';render(JSON.parse(e.data));};

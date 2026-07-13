@@ -97,6 +97,7 @@ class UsbSource extends EventEmitter {
 
     const prev = this._last;
     this._last = p;
+    this.emit('packet', p); // raw 12-byte input frame (for the live dashboard bytestream)
     if (!prev) {
       // First packet: establish a baseline and surface only the initial fader
       // position (so a DAW gets the current fader), without phantom button events.
