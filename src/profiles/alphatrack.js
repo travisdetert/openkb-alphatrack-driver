@@ -29,9 +29,8 @@ module.exports = {
     // pressing PLAY/STOP/MUTE/SOLO; masks are from the Linux kernel driver
     // (drivers/staging/frontier/alphatrack.h).
     buttonWordBytes: [2, 3, 4, 5],
-    // A couple of buttons live in byte 1, OUTSIDE the 32-bit word (confirmed via raw
-    // capture: one TRACK arrow is byte 1 bit 0). Decoded separately.
-    buttonsByte1: { 0x01: 'TRACKNEXT' }, // byte 1 bit 0 = physical RIGHT (►) track arrow
+    // (Both TRACK arrows are in the 32-bit word: ◄ = TRACKPREV 0x80000000, ► = TRACKRIGHT
+    // 0x00020000 — confirmed on hardware. An earlier byte-1 bit-0 guess for ► was wrong.)
     fader: 6,   // fader position, 8-bit high byte (0..255) — CONFIRMED via slide capture
     aux: 7,     // touch / aux — flickers 0/40/80/c0; semantics TBD
     // Rotary encoders: each is a SIGNED relative delta in its own byte (0x01=+1 CW, 0xff=-1

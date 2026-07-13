@@ -14,10 +14,10 @@ const BUTTON_TO_NOTE = {
   TRACKREC: 0x00, TRACKSOLO: 0x08, TRACKMUTE: 0x10,
   // transport
   REWIND: 0x5b, FASTFORWARD: 0x5c, STOP: 0x5d, PLAY: 0x5e, RECORD: 0x5f, LOOP: 0x56,
-  // Track select. With Logic's "Control Surface follows track selection" ON, Channel
-  // Left/Right (0x30/0x31) step the selection by ONE track (and the surface follows it),
-  // which is what a single-fader surface wants. (Bank Left/Right 0x2e/0x2f jump by 8.)
-  TRACKPREV: 0x30, TRACKNEXT: 0x31, // ◄ prev / ► next
+  // Track navigation. We follow Logic's SELECTED track (via SELECT notes), so the arrows must
+  // move the SELECTION, not the fader window. Channel/Bank nav (0x30/0x31, 0x2e/0x2f) only move
+  // the 8-strip window. MCU cursor Up/Down (0x60/0x61) navigate tracks in Logic — try those.
+  TRACKPREV: 0x60, TRACKNEXT: 0x61, // ◄ prev track (cursor up) / ► next track (cursor down)
 
   // V-Pot assignment (what the encoders control)
   PAN: 0x2a, SEND: 0x29, EQ: 0x2c, PLUGIN: 0x2b,
@@ -91,6 +91,17 @@ class Bridge {
     });
     this.source.on('button', (e) => {
       this._pub({ lastButton: { name: e.name, pressed: e.pressed } });
+      // Track ◄/► navigate the SELECTION (we follow it): send a SELECT note for the adjacent
+      // strip so Logic selects the prev/next track and the surface follows. Works within the
+      // current 8-track bank (edges would need a bank shift — a later refinement).
+      if (e.name === 'TRACKPREV' || e.name === 'TRACKRIGHT') {
+        if (!e.pressed) return; // fire on press only
+        // ◄ = TRACKPREV (0x80000000), ► = TRACKRIGHT (0x00020000) — both in the button word.
+        const target = Math.max(0, Math.min(7, this._selectedStrip + (e.name === 'TRACKRIGHT' ? 1 : -1)));
+        this.sink.send([MCU.NOTE_ON, 0x18 + target, 0x7f]);
+        this.sink.send([MCU.NOTE_ON, 0x18 + target, 0x00]);
+        return;
+      }
       let note = BUTTON_TO_NOTE[e.name];
       if (note === undefined) return this._todo(`button:${e.name}`);
       // Channel-strip buttons (rec/solo/mute) act on the SELECTED strip so they hit the same
