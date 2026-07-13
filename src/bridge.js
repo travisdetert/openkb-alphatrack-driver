@@ -28,6 +28,10 @@ const BUTTON_TO_NOTE = {
 };
 const FADER_TOUCH_NOTE = 0x68; // MCU: touch of fader 1 (fader N = 0x68 + N)
 const PER_STRIP_BUTTONS = new Set(['TRACKREC', 'TRACKSOLO', 'TRACKMUTE']); // act on the selected strip
+// MCU V-Pot assignment notes → mode. Logic lights one to show what the V-Pots control; in the
+// "param" modes it fills the scribble strip with the selected channel's parameters.
+const VPOT_ASSIGN = { 0x28: 'TRACK', 0x29: 'SEND', 0x2a: 'PAN', 0x2b: 'PLUGIN', 0x2c: 'EQ', 0x2d: 'INST' };
+const PARAM_MODES = new Set(['SEND', 'PLUGIN', 'EQ', 'INST']); // V-Pots show per-parameter, not per-track
 
 // DAW → device: MCU note the DAW lights -> AlphaTrack LED name (LightID). Lets Logic's
 // mute/solo/rec/automation state light the matching LED on the surface.
@@ -65,6 +69,7 @@ class Bridge {
     // value + [rec,solo,mute] so a select change re-applies the new strip's state to our one
     // fader + 3 LEDs. (Logic pushes the whole bank on connect/select, so the caches fill.)
     this._selectedStrip = 0;
+    this._vpotMode = 'PAN'; // active V-Pot assignment (drives what the LCD shows)
     this._stripFader = new Array(16).fill(null);
     this._stripLed = Array.from({ length: 8 }, () => [false, false, false]); // [rec,solo,mute]
     this._vpotRings = new Array(8).fill(null); // Logic's V-Pot ring feedback (CC 0x30-0x37), for the dashboard
@@ -202,6 +207,10 @@ class Bridge {
       if (strip === this._selectedStrip) this._setStripLed(func, on);
       return;
     }
+    if (on && VPOT_ASSIGN[note] && this._vpotMode !== VPOT_ASSIGN[note]) {
+      this._vpotMode = VPOT_ASSIGN[note];
+      this._scheduleLcd(); // repaint: selected-track name vs the 3 encoder params
+    }
     const light = NOTE_TO_LIGHT[note];
     if (light === undefined) return this._todo(`feedback:led:${note}`);
     this._setLight(light, on);
@@ -267,8 +276,19 @@ class Bridge {
       for (let i = 0; i < 7; i++) { const c = this._mcu[base + i]; out += (c >= 0x20 && c < 0x7f) ? String.fromCharCode(c) : ' '; }
       return out;
     };
-    const s = this._selectedStrip;
-    const rows = [grab(s * 7).padEnd(16).slice(0, 16), grab(56 + s * 7).padEnd(16).slice(0, 16)];
+    let rows;
+    if (PARAM_MODES.has(this._vpotMode)) {
+      // Encoder-param mode (EQ / Plug-in / Send): show what the 3 encoders control. V-Pots 1-3
+      // are scribble cells 0-2 — names on line 0, values on line 1, in three ~5-char columns.
+      const col = (base, cell) => grab(base + cell * 7).trim().slice(0, 5).padEnd(5);
+      rows = [
+        (col(0, 0) + col(0, 1) + col(0, 2)).slice(0, 16),
+        (col(56, 0) + col(56, 1) + col(56, 2)).slice(0, 16),
+      ];
+    } else {
+      const s = this._selectedStrip; // Pan/channel mode: the selected track's name + value.
+      rows = [grab(s * 7).padEnd(16).slice(0, 16), grab(56 + s * 7).padEnd(16).slice(0, 16)];
+    }
     for (let cell = 0; cell < 8; cell++) {
       const text = rows[cell < 4 ? 0 : 1].slice((cell % 4) * 4, (cell % 4) * 4 + 4);
       if (text !== this._cells[cell]) { this._cells[cell] = text; this.source.writeLcdCell(cell, text); }
