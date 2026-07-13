@@ -24,6 +24,8 @@ async function main() {
   const bridge = new Bridge({ source, sink, profile, dashboard });
 
   source.on('error', (e) => log('[usb] error:', e.message));
+  source.on('disconnected', (why) => log(`[usb] device lost (${why}) — self-healing, waiting for replug…`));
+  source.on('reconnected', () => log('[usb] device reconnected — resumed'));
   sink.on('error', (e) => log('[midi] error:', e.message));
   if (verbose) {
     for (const ev of ['fader', 'touch', 'encoder', 'button']) {

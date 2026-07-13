@@ -118,6 +118,15 @@ class Bridge {
     // Raw input frame → dashboard bytestream (decode any button live, no tap needed).
     this.source.on('packet', (bytes) => this._pub({ packet: bytes }));
 
+    // On USB reconnect the device was re-init'd (LEDs/LCD cleared) — force a full re-push of
+    // the selected strip's state from cache so it snaps back without waiting for DAW changes.
+    this.source.on('reconnected', () => {
+      this._lightState = {};                 // clear dedup so LED writes re-send
+      this._cells = new Array(8).fill(null); // force LCD re-render
+      this._lastFaderSent = null;            // force motor re-send
+      this._applySelectedStrip();
+    });
+
     // --- DAW → device ---
     this.sink.on('feedback', (fb) => this._applyFeedback(fb));
 

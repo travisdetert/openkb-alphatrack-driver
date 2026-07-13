@@ -43,13 +43,12 @@ reconnect cycles, also reset the CS prefs (`~/Library/Preferences/com.apple.logi
 | **Button registration** | ✅ | Interrupt endpoint polled continuously (8 transfers @ 10 ms). The old "flaky/worn" buttons were **fast presses dropped by the poll** — not hardware. |
 | MCU handshake / recognized as **main** Mackie Control | ✅ | Answer-only handshake (no double-registration). |
 | Virtual MIDI port · Fader-motor encoding · Live dashboard (`:8733`, with raw bytestream) | ✅ | |
-| USB claim | ⚠️ | No auto-reconnect — replug needs a manual restart. |
+| USB claim + **auto-reconnect** | ✅ | Self-heals on unplug/replug (hotplug + poll-loop fallback, state re-pushed) — no manual restart. |
 
 ## Open items
 
 1. **Auto-declare "main"** in the handshake so Logic doesn't need the manual main-vs-extender
    setup (device-id / version-reply — the exact trigger is undocumented).
-2. **USB auto-reconnect** — self-heal on replug.
-3. **Rewind / FF / END** navigation (🔭 backlog).
-4. **Track nav past the 8-bank** — bank-shift at the edges.
-5. Confirm the remaining buttons (SEND/EQ/PLUG-IN modes, F-keys, FLIP, LOOP, SHIFT).
+2. **Rewind / FF / END** navigation (🔭 backlog).
+3. **Track nav past the 8-bank** — bank-shift at the edges.
+4. Confirm the remaining buttons (F-keys, FLIP, LOOP, SHIFT).

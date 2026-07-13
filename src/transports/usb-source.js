@@ -22,10 +22,29 @@ class UsbSource extends EventEmitter {
     this._interface = null;
     this._in = null;
     this._out = null;
-    this._last = null; // previous 12-byte packet, for change detection
+    this._last = null;          // previous 12-byte packet, for change detection
+    this._connected = false;    // is the USB device currently claimed + polling?
+    this._shuttingDown = false; // set by disconnect() so hotplug doesn't re-open during exit
   }
 
   async connect() {
+    // Bind USB hotplug ONCE so unplug/replug self-heals (see _onDetach/_onAttach). The MIDI
+    // side (virtual port + Logic) is unaffected by a replug, so reconnect is transparent.
+    if (!this._hotplugBound) {
+      this._hotplugBound = true;
+      this._attachHandler = (dev) => this._onAttach(dev);
+      this._detachHandler = (dev) => this._onDetach(dev);
+      // node-usb v2 exposes hotplug on `usb.usb`. If unsupported, the reconnect poll loop
+      // (see _handleLoss) still recovers — this just makes detection snappier.
+      try {
+        usb.usb.on('attach', this._attachHandler);
+        usb.usb.on('detach', this._detachHandler);
+      } catch { /* hotplug unavailable — poll loop handles it */ }
+    }
+    await this._open();
+  }
+
+  async _open() {
     const { vendorId, productId, configuration, interface: ifaceIndex } = this.profile.usb;
 
     this._device = usb.getDeviceList().find(
@@ -60,7 +79,54 @@ class UsbSource extends EventEmitter {
     this._findEndpoints();
     this._startPolling();
     await this._runInit();
+    this._connected = true;
     this.emit('ready');
+  }
+
+  _isOurDevice(dev) {
+    const { vendorId, productId } = this.profile.usb;
+    return !!(dev && dev.deviceDescriptor
+      && dev.deviceDescriptor.idVendor === vendorId && dev.deviceDescriptor.idProduct === productId);
+  }
+
+  _onDetach(dev) { if (this._isOurDevice(dev)) this._handleLoss('unplugged'); }
+  _onAttach(dev) { if (this._isOurDevice(dev)) this._tryReconnect(); }
+
+  // The device went away (unplug, or a NO_DEVICE poll error). Tear down and start polling for
+  // its return — a poll loop is used (not just the attach event) so reconnect works even where
+  // libusb hotplug doesn't fire; the attach event just makes it snappier.
+  _handleLoss(why) {
+    if (!this._connected) return;
+    this._connected = false;
+    this.emit('disconnected', why);
+    this._teardown();
+    if (!this._reconnectTimer && !this._shuttingDown) {
+      this._reconnectTimer = setInterval(() => this._tryReconnect(), 1200);
+    }
+  }
+
+  async _tryReconnect() {
+    if (this._connected || this._shuttingDown || this._reopening) return;
+    const { vendorId, productId } = this.profile.usb;
+    const present = usb.getDeviceList().some(
+      (d) => d.deviceDescriptor.idVendor === vendorId && d.deviceDescriptor.idProduct === productId);
+    if (!present) return;
+    this._reopening = true;
+    try {
+      await delay(300); // let the OS finish enumerating
+      await this._open();
+      clearInterval(this._reconnectTimer); this._reconnectTimer = null;
+      this.emit('reconnected');
+    } catch { /* stay in the loop and try again next tick */ }
+    finally { this._reopening = false; }
+  }
+
+  _teardown() {
+    try { if (this._in) { this._in.stopPoll(); this._in.removeAllListeners(); } } catch { /* */ }
+    try { if (this._interface) this._interface.release(true, () => {}); } catch { /* */ }
+    try { if (this._device) this._device.close(); } catch { /* */ }
+    this._device = this._interface = this._in = this._out = null;
+    this._last = null;
   }
 
   _findEndpoints() {
@@ -75,7 +141,11 @@ class UsbSource extends EventEmitter {
 
   _startPolling() {
     this._in.on('data', (data) => this._onPacket(data));
-    this._in.on('error', (err) => this.emit('error', err));
+    this._in.on('error', (err) => {
+      // A stale handle after unplug spews NO_DEVICE — treat it as a disconnect, don't spam.
+      if (/NO_DEVICE|DISCONNECT/i.test(err.message || '')) return this._handleLoss('poll-error');
+      this.emit('error', err);
+    });
     const size = this._in.descriptor.wMaxPacketSize || 64;
     // Keep MANY transfers in flight so the interrupt IN endpoint is polled continuously. With
     // only 1 transfer, the gap between one completing and the next being resubmitted drops
@@ -208,10 +278,17 @@ class UsbSource extends EventEmitter {
   }
 
   async disconnect() {
+    this._shuttingDown = true;
+    clearInterval(this._reconnectTimer); this._reconnectTimer = null;
+    try {
+      if (this._attachHandler) usb.usb.removeListener('attach', this._attachHandler);
+      if (this._detachHandler) usb.usb.removeListener('detach', this._detachHandler);
+    } catch { /* ignore */ }
     try { if (this._in) this._in.stopPoll(); } catch { /* ignore */ }
     try { if (this._interface) await new Promise((r) => this._interface.release(true, () => r())); } catch { /* ignore */ }
     try { if (this._device) this._device.close(); } catch { /* ignore */ }
     this._device = this._interface = this._in = this._out = null;
+    this._connected = false;
   }
 }
 
