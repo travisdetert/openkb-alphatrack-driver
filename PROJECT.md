@@ -5,7 +5,7 @@
 # openkb-alphatrack-driver — Charter
 
 **Status:** Usable
-**Updated:** 2026-07-12
+**Updated:** 2026-07-13
 <!-- Full per-control status: docs/FUNCTIONALITY.md -->
 
 
@@ -38,23 +38,23 @@ v1 is done when all of these are true.
 - [x] Notable decisions recorded (`docs/adr/` — 3 ADRs) and data flow diagrammed (`docs/ARCHITECTURE.md`)
 
 ## Now / Next
-- **Now:** **It's a working Mackie Control surface in Logic.** Fader → Logic, all buttons → Logic,
-  Logic → LEDs (mute/solo/rec/record), LCD mirrors the scribble strip, and it follows the selected
-  track (Logic's "Control Surface follows track selection", surface parked on channel 1). Full MCU
-  handshake so Logic recognizes it. Protocol fully reverse-engineered (input byte map, 8-byte output
-  format for LEDs/LCD, kernel-driver button masks) and documented in `docs/PROTOCOL.md`.
-- **Next** (the last mile — each a focused sub-project):
-  1. **Encoders + touch strip** — locate the 3 rotary encoders (and their touch sensors) in the
-     input packet and map to MCU V-Pots. The fader + 3 encoders are all touch-sensitive.
-  2. **Real fader-touch hand-off** — the motor hand-off currently *infers* touch from movement
-     (250 ms timeout); wire in the real fader-touch sensor (input byte 7) so the motor releases the
-     instant a finger lands, even without movement.
-  3. **Feedback polish** — re-assert mute/solo/rec LEDs on re-bank (Logic doesn't re-push them) and
-     coalesce the note-0 rec-arm blink so it can't flood/starve the output endpoint.
-  - ✅ **DONE:** fader motor (8-bit position, full travel, smooth — solved 2026-07-07).
+- **Now:** **A working control surface in Logic Pro**, verified control-by-control. Fader (in+out),
+  mute/solo/rec, track ◄/► navigation, transport (stop/play/rec), and V-Pots (assignable via
+  PAN/SEND/EQ/PLUG-IN) all follow the **selected track**; motor/LEDs/LCD mirror Logic; buttons
+  register reliably; the driver **self-heals on USB replug**. Full per-control status in
+  `docs/FUNCTIONALITY.md`; Logic main-vs-extender setup in the README.
+- ✅ **DONE this stretch:** fader-motor encoding (8-bit); follow-selection coherence (input+feedback
+  on the same track); REC-arm blink debounce; track navigation (right arrow = `TRACKRIGHT`, reliable);
+  the **poll fix** — continuous 8-transfer polling; every "flaky/worn button" was a fast press dropped
+  by the old 1-transfer poll, **not** hardware; V-Pots + transport (Logic master section, via a clean
+  handshake + installing as a **main** Mackie Control); mode-aware LCD (encoder params); USB auto-reconnect.
+- **Next** (polish):
+  1. **Rewind / FF / END** navigation (separate nav area).
+  2. Confirm the remaining buttons — F1–F4, FLIP, LOOP, SHIFT.
+  3. **Track nav past the 8-bank** — bank-shift at the edges.
+- **Considered & parked:** auto-declaring "main" in the handshake (Logic's classification trigger is
+  undocumented; the one-time manual install persists, so it's documented instead).
 - **Later:** launch-at-login (launchd); MCU *and* HUI selectable modes; other reclaimed devices as sibling repos.
-- **Known hardware:** the physical `◄`/`►` TRACK buttons on the test unit are **worn/intermittent** —
-  follow-selection (select in Logic) routes around them.
 
 ## Components
 - **Headless driver** (`src/`, `npm start` at root) — the daemon that claims USB and bridges to the

@@ -11,12 +11,11 @@ so any modern DAW can use it again.
 See [`SECURITY.md`](SECURITY.md) for the doctrine promises and [`PROJECT.md`](PROJECT.md)
 for the charter and definition of done.
 
-> **Status: Building — device is live.** The AlphaTrack now streams input: it stays silent
-> until it receives a full init sequence, and a STATUS request after the wake packet is the
-> trigger — that fix was the bug behind "no input events." Buttons, encoders, and the output
-> side (LEDs, LCD, fader motor) are verified against hardware; the "AlphaTrack MCU" virtual
-> port is created and confirmed visible to other MIDI clients. Still pending: identifying the
-> fader byte(s) and a real-DAW round-trip. See [`docs/PROTOCOL.md`](docs/PROTOCOL.md).
+> **Status: Usable — a working control surface in Logic Pro.** Verified on hardware: the
+> **motorized fader** (in + out), **mute/solo/rec**, **track ◄/► navigation**, **transport**
+> (stop/play/rec), and **V-Pots** (assignable via PAN/SEND/EQ/PLUG-IN) all follow the selected
+> track; **LEDs + LCD** mirror Logic; buttons register reliably; and the driver **self-heals on
+> USB replug**. Full per-control status: [`docs/FUNCTIONALITY.md`](docs/FUNCTIONALITY.md).
 
 ## Two surfaces
 There are two ways to run against the device:
@@ -46,6 +45,26 @@ npm start            # run the driver
 npm run dev          # run with verbose event logging
 ```
 
+## Using it in Logic Pro
+
+1. **Start the driver** (`npm start`) — it creates the **"AlphaTrack MCU"** virtual port.
+2. In **Logic → Settings → Control Surfaces → Setup**, make sure the surface is installed as a
+   **main "Mackie Control"** — *not* an **Extender (XT)**. This is important: an extender has
+   channel strips + V-Pots but **no transport/master section**, so play/stop/rec won't work.
+   If Logic auto-detected it as an extender: delete that entry, then **New → Install… → Mackie
+   Designs → "Mackie Control"**, and set both its In/Out ports to **"AlphaTrack MCU."** This is
+   a **one-time** setup — it persists across restarts and USB replugs.
+   - *If things behave oddly after many reconnect cycles* (stale phantom devices), reset the
+     control-surface prefs: quit Logic, remove `~/Library/Preferences/com.apple.logic.pro.cs`,
+     relaunch, and re-add as above.
+3. The surface **follows your selected track** — select a track and the fader flies to it, the
+   mute/solo/rec LEDs and LCD update, and the encoders/transport act on it.
+
+### Live dashboard
+While the driver runs, open **`http://localhost:8733`** for a live conceptual mirror of the
+device (fader, LEDs, LCD, encoders) plus an **MCU debug panel** — per-strip fader values,
+V-Pot rings, selected strip, and the **raw input bytestream** (decode any button live).
+
 ## Quality gates
 ```bash
 npm run check        # eslint + node --check syntax pass
@@ -56,8 +75,8 @@ A local **Electron + React** app (in [`inspector/`](inspector/)) that visualizes
 **live** inputs and outputs — the cockpit we use to reverse-engineer the protocol. It shows:
 - **Packet Inspector** — the live 12-byte IN packet, each byte color-coded by confidence
   (🟢 confirmed, 🟠 assumed, ⚪ unknown), flashing on change.
-- **Button Matrix** — bytes 1–5 as a bit grid that lights up on press (`REC` = byte 1 bit 0 confirmed).
-- **Encoders** — bytes 6–7 as live gauges.
+- **Button Matrix** — the button bytes as a bit grid that lights up on press.
+- **Encoders** — as live gauges.
 - **Outputs** — drive LEDs, the LCD, and the fader motor to test the write side.
 
 It's hardened per house standards: `contextIsolation: true`, `nodeIntegration: false`, a
@@ -76,9 +95,12 @@ Remember the single-USB-claim caveat above — stop the headless driver and the 
 
 ## Diagnostic scripts
 Self-paced dev tools in [`scripts/`](scripts/), used for reverse-engineering (they also claim
-the USB interface, so run them alone):
+the USB interface, so run them alone — and the driver's live dashboard now covers most of what
+`tap.js` did, without stopping the driver):
 - `scripts/tap.js` — live protocol tap; prints changed 12-byte frames with the changed byte marked.
-- `scripts/led-test.js` — walks each LED and writes the LCD to map the output side.
+- `scripts/button-test.js` — counts button presses under minimal output (registration sanity check).
+- `scripts/led-test.js` · `scripts/vegas.js` — exercise the LED/LCD output side.
+- `scripts/fader-calibrate.js` · `fader-range.js` · `fader-sweep.js` — how the fader-motor encoding was solved.
 
 ## The workbench
 Protocol reverse-engineering and hardware verification happen in the sibling repo
@@ -87,6 +109,7 @@ confirm this device's byte-level protocol. This driver is its first per-device s
 Capture-and-port workflow: [`docs/PROTOCOL.md`](docs/PROTOCOL.md).
 
 ## Docs
+- [`docs/FUNCTIONALITY.md`](docs/FUNCTIONALITY.md) — per-control status matrix (what works, what's open)
 - [`docs/ARCHITECTURE.md`](docs/ARCHITECTURE.md) — data flow + diagrams
 - [`docs/PROTOCOL.md`](docs/PROTOCOL.md) — capture plan & living protocol reference
 - [`docs/adr/`](docs/adr/) — decisions (MCU/virtual-MIDI, Node runtime)
