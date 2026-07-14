@@ -19,9 +19,12 @@ function createDashboard(port, log) {
     lastEncoder: null,   // { index, delta, cc }
     lastButton: null,    // { name, pressed }
     packet: null,        // raw 12-byte input frame
+    health: { device: false, logic: false, inRate: 0, fbRate: 0, uptime: 0 },
   };
   const clients = new Set();
   let pending = null;
+  let inCount = 0, fbCount = 0, lastFbTs = 0;
+  const startTs = Date.now();
 
   const server = http.createServer((req, res) => {
     if (req.url === '/' || req.url === '/index.html') {
@@ -32,12 +35,25 @@ function createDashboard(port, log) {
       res.write(`data: ${JSON.stringify(state)}\n\n`);
       clients.add(res);
       req.on('close', () => clients.delete(res));
+    } else if (req.url === '/health') {
+      res.writeHead(200, { 'Content-Type': 'application/json', 'Access-Control-Allow-Origin': '*' });
+      res.end(JSON.stringify(state.health));
     } else {
       res.writeHead(404); res.end();
     }
   });
   server.on('error', (e) => log?.(`[dashboard] ${e.message}`));
   server.listen(port, '127.0.0.1', () => log?.(`dashboard at http://localhost:${port}`));
+
+  // Recompute cadence once a second: input frames/s from the device, feedback msgs/s from the
+  // DAW, whether the DAW is live (it streams meters continuously), and uptime.
+  const healthTimer = setInterval(() => {
+    state.health.inRate = inCount; inCount = 0;
+    state.health.fbRate = fbCount; fbCount = 0;
+    state.health.logic = (Date.now() - lastFbTs) < 3000;
+    state.health.uptime = Math.floor((Date.now() - startTs) / 1000);
+    broadcast();
+  }, 1000);
 
   function broadcast() {
     const msg = `data: ${JSON.stringify(state)}\n\n`;
@@ -46,13 +62,19 @@ function createDashboard(port, log) {
 
   return {
     update(partial) {
+      if (partial.packet) inCount++; // an input frame from the device
       for (const k of Object.keys(partial)) {
         if (k === 'lights') Object.assign(state.lights, partial.lights);
         else state[k] = partial[k];
       }
       if (!pending) pending = setTimeout(() => { pending = null; broadcast(); }, 33); // ~30fps
     },
-    close() { try { server.close(); } catch { /* */ } for (const c of clients) { try { c.end(); } catch { /* */ } } },
+    tick() { fbCount++; lastFbTs = Date.now(); }, // a DAW → device feedback message arrived
+    setStatus(s) { Object.assign(state.health, s); }, // e.g. { device: true|false }
+    close() {
+      clearInterval(healthTimer);
+      try { server.close(); } catch { /* */ } for (const c of clients) { try { c.end(); } catch { /* */ } }
+    },
   };
 }
 
@@ -106,6 +128,15 @@ const PAGE = `<!doctype html><html><head><meta charset="utf-8"><title>AlphaTrack
   .meta{margin-top:10px;font:12px/1.5 "SF Mono",Menlo,monospace;color:#aeb4c4}
   .meta b{color:#fff}
   .status{font-size:11px;color:#6b7285;margin-top:6px}
+  .health{display:flex;gap:16px;align-items:center;margin:0 0 14px;padding:8px 14px;background:var(--panel);border:1px solid var(--edge);border-radius:10px;font:12px/1.4 "SF Mono",Menlo,monospace;color:#8890a2;flex-wrap:wrap}
+  .hstat{display:flex;align-items:center;gap:6px}
+  .hstat .dot2{width:9px;height:9px;border-radius:50%;background:#555b6b}
+  .hstat.on{color:#cdd3e2}
+  .hstat.on .dot2{background:var(--grn);box-shadow:0 0 7px var(--grn)}
+  .hstat.off .dot2{background:var(--lit);box-shadow:0 0 7px var(--lit)}
+  .hitem b{color:#cdd3e2}
+  .pulse{width:10px;height:10px;border-radius:50%;background:var(--grn);opacity:.2;transition:opacity .12s;margin-left:auto}
+  .pulse.beat{opacity:1}
   .bytes{display:flex;gap:3px;margin-top:6px}
   .byte{text-align:center;font:11px/1.3 "SF Mono",Menlo,monospace}
   .byte .i{color:#5a6072;font-size:9px}
@@ -114,6 +145,14 @@ const PAGE = `<!doctype html><html><head><meta charset="utf-8"><title>AlphaTrack
   .byte.chg .v{background:#3a2018;border-color:var(--lit);color:#ffd9cf}
 </style></head><body>
 <h1>AlphaTrack — live conceptual mirror <span id="conn" class="status">connecting…</span></h1>
+<div class="health">
+  <span class="hstat" id="h-device"><span class="dot2"></span>device</span>
+  <span class="hstat" id="h-logic"><span class="dot2"></span>Logic (DAW)</span>
+  <span class="hitem">input <b id="h-in">0</b>/s</span>
+  <span class="hitem">feedback <b id="h-fb">0</b>/s</span>
+  <span class="hitem">up <b id="h-up">0s</b></span>
+  <span class="pulse" id="h-pulse" title="message heartbeat"></span>
+</div>
 <div class="wrap">
   <div class="device">
     <div class="col">
@@ -198,6 +237,14 @@ const PAGE = `<!doctype html><html><head><meta charset="utf-8"><title>AlphaTrack
     if(s.lastEncoder)document.getElementById('lastenc').textContent='enc'+s.lastEncoder.index+' \\u0394'+s.lastEncoder.delta+' \\u2192 CC '+s.lastEncoder.cc+' (V-Pot '+(s.lastEncoder.cc-15)+')';
     if(s.lastButton)document.getElementById('lastbtn').textContent=s.lastButton.name+' '+(s.lastButton.pressed?'\\u25cf down':'up');
     if(s.packet){for(var b=0;b<12;b++){var v=s.packet[b]||0;document.getElementById('by'+b).textContent=('0'+v.toString(16)).slice(-2);var el=document.getElementById('byte'+b);el.classList.toggle('nz',v!==0);el.classList.toggle('chg',lastPkt.length===12&&lastPkt[b]!==v);}lastPkt=s.packet.slice();}
+    if(s.health){var h=s.health;
+      document.getElementById('h-device').className='hstat '+(h.device?'on':'off');
+      document.getElementById('h-logic').className='hstat '+(h.logic?'on':'off');
+      document.getElementById('h-in').textContent=h.inRate;
+      document.getElementById('h-fb').textContent=h.fbRate;
+      var m=Math.floor(h.uptime/60),sec=h.uptime%60;document.getElementById('h-up').textContent=(m?m+'m ':'')+sec+'s';
+      var pl=document.getElementById('h-pulse');pl.classList.add('beat');setTimeout(function(){pl.classList.remove('beat');},120);
+    }
   }
   var es=new EventSource('/events');
   es.onmessage=function(e){document.getElementById('conn').textContent='\\u25cf live';document.getElementById('conn').style.color='#39d98a';render(JSON.parse(e.data));};

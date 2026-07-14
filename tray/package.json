@@ -1,0 +1,13 @@
+{
+  "name": "openkb-alphatrack-tray",
+  "version": "0.1.0",
+  "private": true,
+  "description": "macOS menu-bar app: launches the AlphaTrack driver and shows its live status + input panel in a dropdown.",
+  "main": "main.js",
+  "scripts": {
+    "start": "electron ."
+  },
+  "devDependencies": {
+    "electron": "^33.2.0"
+  }
+}

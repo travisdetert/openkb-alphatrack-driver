@@ -121,7 +121,10 @@ class Bridge {
 
     // On USB reconnect the device was re-init'd (LEDs/LCD cleared) — force a full re-push of
     // the selected strip's state from cache so it snaps back without waiting for DAW changes.
+    if (this.dashboard) this.dashboard.setStatus({ device: true });
+    this.source.on('disconnected', () => { if (this.dashboard) this.dashboard.setStatus({ device: false }); });
     this.source.on('reconnected', () => {
+      if (this.dashboard) this.dashboard.setStatus({ device: true });
       this._lightState = {};                 // clear dedup so LED writes re-send
       this._cells = new Array(8).fill(null); // force LCD re-render
       this._lastFaderSent = null;            // force motor re-send
@@ -178,6 +181,7 @@ class Bridge {
   }
 
   _applyFeedback(fb) {
+    if (this.dashboard) this.dashboard.tick(); // DAW → device message (health cadence)
     if (fb.kind === 'fader') {
       // Cache every strip's target, but drive the motor only from the SELECTED strip — so our
       // one fader follows the selected track instead of chasing all 8. The hold loop (start())

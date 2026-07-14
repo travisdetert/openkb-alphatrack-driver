@@ -45,6 +45,8 @@ reconnect cycles, also reset the CS prefs (`~/Library/Preferences/com.apple.logi
 | **Button registration** | ✅ | Interrupt endpoint polled continuously (8 transfers @ 10 ms). The old "flaky/worn" buttons were **fast presses dropped by the poll** — not hardware. |
 | MCU handshake / recognized as **main** Mackie Control | ✅ | Answer-only handshake (no double-registration). |
 | Virtual MIDI port · Fader-motor encoding · Live dashboard (`:8733`, with raw bytestream) | ✅ | |
+| **Menu-bar app** (`tray/`) | ✅ | macOS tray that launches/manages the driver, shows a live status glyph, drops the input panel down on click, auto-restarts on crash. |
+| **Health / cadence** | ✅ | `/health` endpoint + dashboard header: device/DAW status, live input & feedback message rates, heartbeat, uptime. |
 | USB claim + **auto-reconnect** | ✅ | Self-heals on unplug/replug (hotplug + poll-loop fallback, state re-pushed) — no manual restart. |
 
 ## Open items

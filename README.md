@@ -17,10 +17,14 @@ for the charter and definition of done.
 > track; **LEDs + LCD** mirror Logic; buttons register reliably; and the driver **self-heals on
 > USB replug**. Full per-control status: [`docs/FUNCTIONALITY.md`](docs/FUNCTIONALITY.md).
 
-## Two surfaces
-There are two ways to run against the device:
-- **Headless driver** — `npm start` at the repo root. The daemon that claims USB and bridges
-  the device to the virtual MCU port. This is the shippable product.
+## Ways to run it
+- **Menu bar app (recommended)** — `cd tray && npm install && npm start`. A macOS menu-bar app
+  that **launches and manages the driver**, shows a live status glyph (🟢 device + DAW ok · 🟡 no
+  DAW · ⚪ no device · 🔴 driver down), and drops the live **input panel** down when you click it.
+  Auto-restarts the driver if it crashes; logs to `/tmp/openkb-alphatrack.log`. This is the
+  day-to-day way to run it.
+- **Headless driver** — `npm start` at the repo root. The daemon itself (claims USB, bridges to
+  the virtual MCU port, serves the dashboard on `:8733`). Run directly for dev/debugging.
 - **Inspector app** — a visual Electron + React companion in [`inspector/`](inspector/) for
   reverse-engineering and testing (see below).
 
