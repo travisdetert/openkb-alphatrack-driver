@@ -12,8 +12,8 @@ const { MCU } = require('./transports/midi-sink');
 const BUTTON_TO_NOTE = {
   // channel-1 strip
   TRACKREC: 0x00, TRACKSOLO: 0x08, TRACKMUTE: 0x10,
-  // transport (LOOP intentionally unmapped — MCU cycle behaved oddly on a single-fader surface)
-  REWIND: 0x5b, FASTFORWARD: 0x5c, STOP: 0x5d, PLAY: 0x5e, RECORD: 0x5f,
+  // transport — LOOP toggles Logic's cycle region
+  REWIND: 0x5b, FASTFORWARD: 0x5c, STOP: 0x5d, PLAY: 0x5e, RECORD: 0x5f, LOOP: 0x56,
   // Track navigation. We follow Logic's SELECTED track (via SELECT notes), so the arrows must
   // move the SELECTION, not the fader window. Channel/Bank nav (0x30/0x31, 0x2e/0x2f) only move
   // the 8-strip window. MCU cursor Up/Down (0x60/0x61) navigate tracks in Logic — try those.
@@ -152,6 +152,12 @@ class Bridge {
 
   _pub(partial) { if (this.dashboard) this.dashboard.update(partial); }
 
+  // Toggle Logic's FLIP (fader↔V-Pot swap) with a momentary press — used to force it OFF at connect.
+  _sendFlipToggle() {
+    this.sink.send([MCU.NOTE_ON, 0x32, 0x7f]);
+    this.sink.send([MCU.NOTE_ON, 0x32, 0x00]);
+  }
+
   // Infer fader touch from movement. MCU surfaces send a touch note so the DAW hands
   // fader control to the user; without it the DAW keeps driving the motor to its own
   // position and the fader fights you back to the bottom. We send touch-on on the first
@@ -183,6 +189,11 @@ class Bridge {
       this._applyLed(fb.note, fb.on);
     } else if (fb.kind === 'lcd') {
       this._updateLcd(fb.offset, fb.bytes);
+    } else if (fb.kind === 'connected') {
+      // Handshake done — Logic dumps surface state (incl. FLIP) right after. A moment later,
+      // force flip OFF so the surface never STARTS stuck in the fader↔V-Pot swap. FLIP stays
+      // toggleable during use — this only resets it at connect time.
+      setTimeout(() => { if (this._flipOn) this._sendFlipToggle(); }, 1500);
     } else if (fb.kind === 'raw') {
       // V-Pot LED-ring feedback from Logic: CC 0x30-0x37 = the ring for strips 0-7. Track it
       // for the dashboard — it reveals which physical strip Logic actually drives per track.
@@ -217,6 +228,7 @@ class Bridge {
       if (strip === this._selectedStrip) this._setStripLed(func, on);
       return;
     }
+    if (note === 0x32) this._flipOn = on; // Logic's FLIP (fader↔V-Pot swap) LED state
     if (on && VPOT_ASSIGN[note] && this._vpotMode !== VPOT_ASSIGN[note]) {
       this._vpotMode = VPOT_ASSIGN[note];
       this._scheduleLcd(); // repaint: selected-track name vs the 3 encoder params
