@@ -12,8 +12,8 @@ const { MCU } = require('./transports/midi-sink');
 const BUTTON_TO_NOTE = {
   // channel-1 strip
   TRACKREC: 0x00, TRACKSOLO: 0x08, TRACKMUTE: 0x10,
-  // transport
-  REWIND: 0x5b, FASTFORWARD: 0x5c, STOP: 0x5d, PLAY: 0x5e, RECORD: 0x5f, LOOP: 0x56,
+  // transport (LOOP intentionally unmapped — MCU cycle behaved oddly on a single-fader surface)
+  REWIND: 0x5b, FASTFORWARD: 0x5c, STOP: 0x5d, PLAY: 0x5e, RECORD: 0x5f,
   // Track navigation. We follow Logic's SELECTED track (via SELECT notes), so the arrows must
   // move the SELECTION, not the fader window. Channel/Bank nav (0x30/0x31, 0x2e/0x2f) only move
   // the 8-strip window. MCU cursor Up/Down (0x60/0x61) navigate tracks in Logic — try those.
@@ -23,8 +23,9 @@ const BUTTON_TO_NOTE = {
   PAN: 0x2a, SEND: 0x29, EQ: 0x2c, PLUGIN: 0x2b,
   // function keys F1-F4
   F1: 0x36, F2: 0x37, F3: 0x38, F4: 0x39,
-  // modifiers / misc
-  SHIFT: 0x46, FLIP: 0x32, AUTO: 0x4a,
+  // modifiers / misc (FLIP intentionally unmapped — it swaps fader↔V-Pot, which just yanks
+  // our single fader onto pan; confusing rather than useful here)
+  SHIFT: 0x46, AUTO: 0x4a,
 };
 const FADER_TOUCH_NOTE = 0x68; // MCU: touch of fader 1 (fader N = 0x68 + N)
 const PER_STRIP_BUTTONS = new Set(['TRACKREC', 'TRACKSOLO', 'TRACKMUTE']); // act on the selected strip
