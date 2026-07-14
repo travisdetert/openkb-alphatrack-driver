@@ -23,9 +23,9 @@ const BUTTON_TO_NOTE = {
   PAN: 0x2a, SEND: 0x29, EQ: 0x2c, PLUGIN: 0x2b,
   // function keys F1-F4
   F1: 0x36, F2: 0x37, F3: 0x38, F4: 0x39,
-  // modifiers / misc (FLIP intentionally unmapped — it swaps fader↔V-Pot, which just yanks
-  // our single fader onto pan; confusing rather than useful here)
-  SHIFT: 0x46, AUTO: 0x4a,
+  // modifiers / misc. FLIP toggles Logic's fader↔V-Pot swap — keep it MAPPED so the swap can
+  // always be toggled back off (disabling it once left the surface stuck in flip mode).
+  SHIFT: 0x46, FLIP: 0x32, AUTO: 0x4a,
 };
 const FADER_TOUCH_NOTE = 0x68; // MCU: touch of fader 1 (fader N = 0x68 + N)
 const PER_STRIP_BUTTONS = new Set(['TRACKREC', 'TRACKSOLO', 'TRACKMUTE']); // act on the selected strip

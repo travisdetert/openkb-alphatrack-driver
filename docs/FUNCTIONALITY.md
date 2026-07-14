@@ -24,7 +24,8 @@ reconnect cycles, also reset the CS prefs (`~/Library/Preferences/com.apple.logi
 | Rewind / FF / END | 🔭 | Backlog — separate nav area, not yet mapped. |
 | **Mode** (PAN/SEND/EQ/PLUG-IN/AUTO) | ✅ | Reassign what the V-Pots control; the assignment **indicator LEDs** light to match (Logic feedback confirmed). |
 | **F1–F4 / SHIFT** | ✅ | F-keys switch Logic screensets/windows; SHIFT modifies them (e.g. SHIFT+F shows/hides panels). |
-| **FLIP / LOOP** | ⚪ | Intentionally **unmapped** — FLIP swaps fader↔V-Pot (yanks our single fader onto pan) and MCU cycle behaved oddly; both were confusing on a single-fader surface. |
+| **FLIP** | ✅ | Toggles Logic's fader↔V-Pot swap. Kept mapped so the swap can always be un-toggled (disabling it once stranded the surface stuck-swapped). Rarely useful on one fader, but harmless. |
+| **LOOP** | ⚪ | Unmapped — its earlier "weirdness" was actually the stuck FLIP state; re-enable for cycle control if wanted. |
 | **Encoder touch / fader touch** | ➖ | Encoder touch decoded (unused); fader touch inferred from movement. |
 
 ## Feedback — Logic's state shows on the AlphaTrack (Logic → device)
