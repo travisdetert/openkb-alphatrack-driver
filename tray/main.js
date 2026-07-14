@@ -30,7 +30,7 @@ function startDriver() {
   const tee = (chunk) => { try { out.write(chunk); } catch { /* */ } process.stdout.write(chunk); };
   driver.stdout.on('data', tee);
   driver.stderr.on('data', tee);
-  driver.on('exit', (code) => {
+  driver.on('exit', () => {
     driverAlive = false; driver = null; updateTray();
     if (!app.isQuitting) setTimeout(startDriver, 1500); // self-restart unless we're quitting
   });

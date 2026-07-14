@@ -5,7 +5,7 @@
 # openkb-alphatrack-driver — Charter
 
 **Status:** Usable
-**Updated:** 2026-07-13
+**Updated:** 2026-07-14
 <!-- Full per-control status: docs/FUNCTIONALITY.md -->
 
 
@@ -21,9 +21,10 @@ macOS), which turned working hardware into a paperweight; this driver undoes tha
 ## Definition of Done
 v1 is done when all of these are true.
 - [x] Reliably finds and claims the AlphaTrack raw USB interface (VID 0x165b / PID 0xfad1) — verified live 2026-07-03
-- [ ] Reads **all inputs** — fader position + touch, all 3 encoders, every button — and
-      emits correct MCU messages *(fader = byte 6 and **every button** decode + map to MCU —
-      DONE & verified in Logic. Still pending: the **3 encoders + touch strip** aren't located/mapped)*
+- [x] Reads **all inputs** — fader position + touch, all 3 encoders, every button — and
+      emits correct MCU messages *(fader = byte 6, **every button**, and the **3 encoders → V-Pots**
+      all decode + map to MCU — DONE & verified in Logic. Fader touch drives motor release; encoder
+      touch is decoded but currently unused — see `docs/FUNCTIONALITY.md`)*
 - [x] Drives **all outputs** from DAW feedback — fader motor, LEDs, and LCD strip text
       *(all three verified on hardware from Logic: LEDs ✓, LCD scribble ✓, and the motorized fader ✓
       — 8-bit position, follows Logic across FULL travel, smooth, with streamed-hold + touch release)*

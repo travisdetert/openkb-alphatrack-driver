@@ -65,7 +65,31 @@ Append-only log. Each entry: date, scope, tools run, outcome.
 - **Actions:** driver clean. Inspector's Vite-dev-server advisories **accepted as dev-only** (below).
 - **Status:** ✅ no runtime/shipped security issues; dev-only advisories accepted.
 
+### 2026-07-14 — menu-bar app + live dashboard + `/health` (ship-check gate)
+- **Tools:** manual review · gitleaks · osv-scanner · semgrep · npm audit (driver + inspector + tray).
+- **Scope:** the new **menu-bar supervisor** (`tray/`), which launches/manages the driver as a
+  child process and shows its status; the restyled **live dashboard** (`src/dashboard.js`); and the
+  **`/health`** JSON endpoint. New surface = a loopback HTTP+SSE server and a child-process spawn.
+- **Findings:**
+  - **gitleaks:** clean. **semgrep** (`src` + `tray` + `scripts`): only *insecure-transport* hits
+    for the **loopback** HTTP server/`/health`/dashboard poll — the server binds `127.0.0.1` and
+    carries no secrets; TLS on loopback is unwarranted. Accepted by design (local-first doctrine).
+  - **Child-process spawn** (`tray/main.js`): argv is a **fixed** path (`src/index.js`), no
+    user/network input reaches the spawn — not injectable.
+  - **`/health` CORS:** removed the `Access-Control-Allow-Origin: *` header (it let any visited
+    website cross-origin read device/DAW status; the tray polls via Node, so no CORS is needed).
+  - **npm audit (driver, prod):** 0. **osv-scanner:** tray was on **Electron 33** with High
+    advisories → **bumped to Electron 43.1.1**; tray audit now **0 vulnerabilities**. Remaining
+    osv hits are only the inspector's Vite dev-server (accepted below).
+- **Actions:** Electron bumped; CORS header dropped; loopback HTTP accepted as design.
+- **Status:** ✅ no runtime/shipped security issues; only the previously-accepted inspector
+  dev-server advisories remain.
+
 ## Accepted risks
+- **Loopback HTTP dashboard + `/health` (no TLS).** The driver serves its dashboard and `/health`
+  over plain HTTP bound to **`127.0.0.1`** only — never a network interface. It carries no secrets
+  (device/DAW status, message rates, uptime), so TLS adds nothing on a single-user loopback. This is
+  the local-first doctrine; semgrep's *insecure-transport* flag is accepted here by design.
 - **Inspector Vite/esbuild dev-server advisories (dev-only; incl. one rated High).** These CVEs
   (`inspector/`, incl. GHSA-fx2h-pf6j-xcff) apply only while running the local `npm run dev`
   server; they are **not** present in the built/preview app, the headless driver, or any shipped

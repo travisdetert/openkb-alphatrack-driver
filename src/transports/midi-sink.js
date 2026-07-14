@@ -24,7 +24,7 @@ const CC = 0xb0;         // V-Pot (encoder) relative
 
 // Handshake SysEx: F0 00 00 66 <devId> <cmd> ... F7
 const MANU = [0x00, 0x00, 0x66];
-const DEV_MCU = 0x14;
+const _DEV_MCU = 0x14; // MCU master device id — kept for protocol reference (replies hardcode it)
 const CMD = { DEVICE_QUERY: 0x00, HOST_CONN_QUERY: 0x01, HOST_CONN_REPLY: 0x02, HOST_CONN_CONFIRM: 0x03, LCD: 0x12, VERSION_REQ: 0x13, VERSION_REPLY: 0x14 };
 const SERIAL = [0x41, 0x6c, 0x70, 0x68, 0x61, 0x54, 0x6b]; // "AlphaTk" (7 ASCII bytes)
 const CHALLENGE = [0x01, 0x02, 0x03, 0x04];                // any 7-bit values; DAW computes the response, we don't validate
