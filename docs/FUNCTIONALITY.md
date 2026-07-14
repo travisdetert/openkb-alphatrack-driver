@@ -23,7 +23,7 @@ reconnect cycles, also reset the CS prefs (`~/Library/Preferences/com.apple.logi
 | **Encoders → V-Pots** | ✅ | Adjust the selected track's params; PAN mode confirmed. The PAN/SEND/EQ/PLUG-IN buttons reassign what they control. |
 | Rewind / FF / END | 🔭 | Backlog — separate nav area, not yet mapped. |
 | **Mode** (PAN/SEND/EQ/PLUG-IN/AUTO) | ✅ | Reassign what the V-Pots control; the assignment **indicator LEDs** light to match (Logic feedback confirmed). |
-| **F1–F4 / SHIFT** | ✅ | F-keys switch Logic screensets/windows; SHIFT modifies them (e.g. SHIFT+F shows/hides panels). *(F1 has a minor down-but-no-up decode quirk.)* |
+| **F1–F4 / SHIFT** | ✅ | F-keys switch Logic screensets/windows; SHIFT modifies them (e.g. SHIFT+F shows/hides panels). |
 | **FLIP / LOOP** | ⚪ | Intentionally **unmapped** — FLIP swaps fader↔V-Pot (yanks our single fader onto pan) and MCU cycle behaved oddly; both were confusing on a single-fader surface. |
 | **Encoder touch / fader touch** | ➖ | Encoder touch decoded (unused); fader touch inferred from movement. |
 
@@ -52,4 +52,3 @@ reconnect cycles, also reset the CS prefs (`~/Library/Preferences/com.apple.logi
    setup (device-id / version-reply — the exact trigger is undocumented).
 2. **Rewind / FF / END** navigation (🔭 backlog).
 3. **Track nav past the 8-bank** — bank-shift at the edges.
-4. **F1 decode quirk** — press registers but release sometimes doesn't (down-but-no-up); minor.

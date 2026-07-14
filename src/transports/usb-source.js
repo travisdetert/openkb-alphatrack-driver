@@ -167,9 +167,12 @@ class UsbSource extends EventEmitter {
     let p = Array.from(raw);
     if (p.length < size) return;
     if (p.length > size) p = p.slice(0, size);
-    if (p.every((b) => b === 0)) return;
-
     const prev = this._last;
+    // Skip only IDLE-to-idle all-zero frames. A button release can land on an all-zero frame
+    // (last button up, fader at bottom, not touching) — process that so the release fires. The
+    // old blanket all-zero skip swallowed it, leaving the button "down" but never "up".
+    if (p.every((b) => b === 0) && prev && prev.every((b) => b === 0)) return;
+
     this._last = p;
     this.emit('packet', p); // raw 12-byte input frame (for the live dashboard bytestream)
     if (!prev) {
