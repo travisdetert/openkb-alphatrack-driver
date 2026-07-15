@@ -23,7 +23,7 @@ function createDashboard(port, log) {
   };
   const clients = new Set();
   let pending = null;
-  let inCount = 0, fbCount = 0, lastFbTs = 0;
+  let inCount = 0, fbCount = 0, lastFbTs = 0, encSeq = 0;
   const startTs = Date.now();
 
   const server = http.createServer((req, res) => {
@@ -66,6 +66,10 @@ function createDashboard(port, log) {
   return {
     update(partial) {
       if (partial.packet) inCount++; // an input frame from the device
+      // Stamp each real encoder event with a monotonic id. lastEncoder is a sticky field that
+      // rides along on every re-broadcast (~26/s); without an id the panel would re-rotate the
+      // knob on every frame and spin forever. The client rotates once per new id instead.
+      if (partial.lastEncoder) partial.lastEncoder.n = ++encSeq;
       for (const k of Object.keys(partial)) {
         if (k === 'lights') Object.assign(state.lights, partial.lights);
         else state[k] = partial[k];
@@ -327,7 +331,7 @@ const PAGE = `<!doctype html><html><head><meta charset="utf-8"><title>AlphaTrack
     st.innerHTML='<div class="track"><i id="sf'+i+'"></i></div><div class="ring" id="sr'+i+'">\\u00b7</div><div class="idx">'+i+'</div>';tb.appendChild(st);}
   var bytesEl=document.getElementById('bytes');
   for(var b=0;b<12;b++){var bd=document.createElement('div');bd.className='byte';bd.id='byte'+b;bd.innerHTML='<div class="i">'+b+'</div><div class="v" id="by'+b+'">00</div>';bytesEl.appendChild(bd);}
-  var lastPkt=[];
+  var lastPkt=[],lastEncN=-1;
   function led(id,on){var e=document.getElementById(id);if(e)e.classList.toggle('on',!!on);}
   function render(s){
     // fader — amber motor target + blue ghost of the physical hand position
@@ -347,7 +351,7 @@ const PAGE = `<!doctype html><html><head><meta charset="utf-8"><title>AlphaTrack
     if(s.lcd){document.getElementById('lcd0').textContent=(s.lcd[0]||'').padEnd(16).slice(0,16)||' ';
       document.getElementById('lcd1').textContent=(s.lcd[1]||'').padEnd(16).slice(0,16)||' ';}
     // encoder tick — nudge toward the last delta's direction
-    if(s.lastEncoder){var k=document.getElementById('k'+s.lastEncoder.index);if(k){var t=k.querySelector('.tick');
+    if(s.lastEncoder&&s.lastEncoder.n!==lastEncN){lastEncN=s.lastEncoder.n;var k=document.getElementById('k'+s.lastEncoder.index);if(k){var t=k.querySelector('.tick');
       var a=(parseFloat(k.dataset.a||'0'))+(s.lastEncoder.delta*14);k.dataset.a=a;t.style.transform='rotate('+a+'deg)';}}
     // mixer strips
     for(var i=0;i<8;i++){var fv=s.stripFaders&&s.stripFaders[i]!=null?s.stripFaders[i]:null;
