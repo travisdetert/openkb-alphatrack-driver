@@ -5,7 +5,7 @@ living record** of what we've confirmed. Update the "Confirmed protocol" section
 land; record protocol/transport decisions as ADRs.
 
 ## How we capture & verify
-The reverse-engineering happens in the **workbench** repo, `openkb-alphatrack-controller`
+The reverse-engineering happens in the **workbench** repo, `openkb-usb-midi-analyzer`
 — that app enumerates the device, captures raw interrupt traffic (hex/ASCII), decodes it,
 and can send commands back to a live AlphaTrack. Workflow:
 1. **Capture inputs:** plug in the AlphaTrack, connect via the workbench, and record raw
@@ -49,12 +49,15 @@ successive packets (see `src/transports/usb-source.js`).
 - `[7]` **touch / aux — TBD.** Flickers between `0x00 / 0x40 / 0x80 / 0xc0` while the fader is
   handled; does NOT extend fader resolution (combining it with `[6]` produces noise). Likely the
   fader touch sensor or an aux flag — not yet decoded.
-- `[8]`,`[9]`,`[10]` `0x00` (unused/unseen so far)
+- `[8]`,`[9]`,`[10]` **the three rotary encoders — CONFIRMED** (tap capture 2026-07-09). Each
+  byte is a **signed relative delta** for one encoder: `0x01` = +1 (CW), `0xff` = −1 (CCW),
+  pulsing back to `0x00` per detent (per-report, not an absolute position). The encoders' own
+  **touch** sensors are TOUCH1/2/3 in the button word (`0x08`/`0x10`/`0x20`).
 - `[11]` footer/status marker — constant within a session (`0x38` and `0x58` seen across sessions)
 
 **Fader = byte 6 (8-bit).** The old "bytes 4–5" guess was wrong — those are buttons.
-**Still TBD:** the three rotary encoders and the touch strip — need isolated per-encoder
-captures (byte 7 is the first suspect for touch).
+**Encoders = bytes 8/9/10 (signed deltas).** The one field still unmapped is the touch/aux
+byte `[7]` (flickers `0/40/80/c0` while the fader is handled).
 
 ### Outputs (host → device, OUT 0x02) — 8-byte commands. `[0]`=`0x00` always; `[1]`=type
 Format from the userspace driver paired with the kernel module
@@ -85,9 +88,16 @@ The bridge maps the normalized device model onto Mackie Control:
 - DAW feedback (fader target, LED/rec/mute states, LCD scribble-strip/timecode) ↔ device
   motor/LED/LCD writes.
 
-**Track banking — CONFIRMED working (2026-07-07).** The `◄`/`►` TRACK arrows re-bank which
-track the surface controls, and the mute/solo/rec LEDs + LCD follow the new track. Key gotcha:
-Logic honors MCU **Bank** Left/Right (`0x2e`/`0x2f`) for this single-fader surface but **ignores
-Channel** Left/Right (`0x30`/`0x31`) — so banking moves by Logic's 8-channel bank size, not by 1.
-Also: the two TRACK arrows are in different packet bytes (LEFT = byte 2 bit 7; RIGHT = byte 1
-bit 0), and the physical RIGHT button on this unit is a **worn/intermittent** contact.
+**Track navigation — CONFIRMED working.** The `◄`/`►` TRACK arrows move the **selected track**
+by ±1 within Logic's visible 8-track bank, and the mute/solo/rec LEDs + LCD follow the new
+selection. The bridge implements this by emitting an MCU **channel-SELECT note** for the
+adjacent strip (`0x18 + clamp(selectedStrip ± 1)`) rather than a bank shift — which keeps input
+and feedback coherent on the same track. Both arrows live in the 32-bit button word
+(◄ = `TRACKPREV 0x80000000`, ► = `TRACKRIGHT 0x00020000` — an earlier "byte 1 bit 0" guess for
+`►` was wrong).
+
+> **Myth busted — the "worn RIGHT contact."** `►` and other buttons were long blamed on
+> intermittent/worn hardware. They weren't: fast presses (<~50 ms) were being **dropped by a
+> single-transfer USB poll**. Submitting the IN endpoint poll **continuously (8 transfers in
+> flight)** made every press register reliably. Banking *past* the 8-track bank edge (a true MCU
+> Bank Left/Right) is still backlog.

@@ -1,6 +1,6 @@
 # AlphaTrack driver — functionality matrix
 
-Per-control status, verified control-by-control on hardware in Logic Pro (2026-07-13).
+Per-control status, verified control-by-control on hardware in Logic Pro (2026-07-14).
 Legend: ✅ verified working · ⚠️ caveat · ➖ wired but not yet confirmed · 🔭 backlog.
 
 ## ⚙️ Required Logic setup (important)
@@ -44,7 +44,8 @@ reconnect cycles, also reset the CS prefs (`~/Library/Preferences/com.apple.logi
 | Follow-selection coherent (input **and** feedback on the same track) | ✅ | |
 | **Button registration** | ✅ | Interrupt endpoint polled continuously (8 transfers @ 10 ms). The old "flaky/worn" buttons were **fast presses dropped by the poll** — not hardware. |
 | MCU handshake / recognized as **main** Mackie Control | ✅ | Answer-only handshake (no double-registration). |
-| Virtual MIDI port · Fader-motor encoding · Live dashboard (`:8733`, with raw bytestream) | ✅ | |
+| Virtual MIDI port · Fader-motor encoding | ✅ | |
+| **Live dashboard** (`:8733`) | ✅ | Hardware-faithful panel (fader with motor-fill + physical-hand ghost, V-Pots, LED buttons, LCD) + telemetry column (per-strip MCU faders/rings, live event readouts, raw 12-byte frame). SSE-driven. |
 | **Menu-bar app** (`tray/`) | ✅ | macOS tray that launches/manages the driver, shows a live status glyph, drops the input panel down on click, auto-restarts on crash. |
 | **Health / cadence** | ✅ | `/health` endpoint + dashboard header: device/DAW status, live input & feedback message rates, heartbeat, uptime. |
 | USB claim + **auto-reconnect** | ✅ | Self-heals on unplug/replug (hotplug + poll-loop fallback, state re-pushed) — no manual restart. |

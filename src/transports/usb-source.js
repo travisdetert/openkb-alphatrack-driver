@@ -1,7 +1,7 @@
 // Source transport: owns the raw USB link to the AlphaTrack. Turns the device's fixed
 // 12-byte state packets into normalized events, and exposes high-level output commands
 // (fader motor / LED / LCD). Ported from the proven workbench connector
-// (openkb-alphatrack-controller: src/connectors/alphatrack/alphatrack-usb-connector.js).
+// (openkb-usb-midi-analyzer: src/connectors/alphatrack/alphatrack-usb-connector.js).
 //
 // Emits:
 //   'fader'   { position }              10-bit 0..1023

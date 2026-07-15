@@ -65,9 +65,12 @@ npm run dev          # run with verbose event logging
    mute/solo/rec LEDs and LCD update, and the encoders/transport act on it.
 
 ### Live dashboard
-While the driver runs, open **`http://localhost:8733`** for a live conceptual mirror of the
-device (fader, LEDs, LCD, encoders) plus an **MCU debug panel** — per-strip fader values,
-V-Pot rings, selected strip, and the **raw input bytestream** (decode any button live).
+While the driver runs, open **`http://localhost:8733`** (or click the menu-bar icon) for a
+**hardware-faithful panel** — the motorized fader shown with both the amber motor-target fill
+and a blue *physical-hand* ghost, the V-Pots, LED-lit buttons, and the LCD — beside a
+**telemetry column**: per-strip MCU fader values + V-Pot rings, the selected strip, live event
+readouts, and the **raw 12-byte input frame** (decode any button live). A `/health` endpoint
+feeds the menu-bar status glyph. Design rationale: [ADR-0004](docs/adr/0004-observability-dashboard-and-menu-bar-supervisor.md).
 
 ## Quality gates
 ```bash
@@ -108,7 +111,7 @@ the USB interface, so run them alone — and the driver's live dashboard now cov
 
 ## The workbench
 Protocol reverse-engineering and hardware verification happen in the sibling repo
-**`openkb-alphatrack-controller`** — a general USB/MIDI analyzer used to capture and
+**`openkb-usb-midi-analyzer`** — a general USB/MIDI analyzer used to capture and
 confirm this device's byte-level protocol. This driver is its first per-device spinout.
 Capture-and-port workflow: [`docs/PROTOCOL.md`](docs/PROTOCOL.md).
 

@@ -6,7 +6,7 @@
 
 ## Context
 The AlphaTrack protocol has already been reverse-engineered and exercised against real
-hardware in the workbench repo (`openkb-alphatrack-controller`) — the raw USB claim,
+hardware in the workbench repo (`openkb-usb-midi-analyzer`) — the raw USB claim,
 interrupt read/write, and event/command decoding live in `src/alphatrack-protocol.js`
 and `src/connectors/alphatrack/*`, written in JavaScript. This driver needs the same
 raw-USB layer plus a virtual MIDI port. We want to reuse the proven code, not rewrite it.

@@ -1,6 +1,6 @@
 // Declarative device profile — "adding a device is data." Identity + capability + the
 // raw USB packet layout for the AlphaTrack. Ported from the workbench and confirmed
-// against hardware (openkb-alphatrack-controller: connectors/alphatrack/{constants,protocol}.js).
+// against hardware (openkb-usb-midi-analyzer: connectors/alphatrack/{constants,protocol}.js).
 // See docs/PROTOCOL.md. No logic lives here; the transports read this data.
 
 module.exports = {

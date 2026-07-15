@@ -48,18 +48,24 @@ v1 is done when all of these are true.
   on the same track); REC-arm blink debounce; track navigation (right arrow = `TRACKRIGHT`, reliable);
   the **poll fix** — continuous 8-transfer polling; every "flaky/worn button" was a fast press dropped
   by the old 1-transfer poll, **not** hardware; V-Pots + transport (Logic master section, via a clean
-  handshake + installing as a **main** Mackie Control); mode-aware LCD (encoder params); USB auto-reconnect.
+  handshake + installing as a **main** Mackie Control); mode-aware LCD (encoder params); FLIP/LOOP +
+  F1–F4/SHIFT confirmed; USB auto-reconnect; **observability layer** — live HTTP+SSE dashboard with a
+  hardware-faithful panel + raw bytestream, `/health` cadence, and a **menu-bar app** that supervises
+  the driver (see [ADR-0004](docs/adr/0004-observability-dashboard-and-menu-bar-supervisor.md)).
+  **Published to AWS CodeCommit** (first push, after a clean ship-check + security pass).
 - **Next** (polish):
   1. **Rewind / FF / END** navigation (separate nav area).
-  2. Confirm the remaining buttons — F1–F4, FLIP, LOOP, SHIFT.
-  3. **Track nav past the 8-bank** — bank-shift at the edges.
+  2. **Track nav past the 8-bank** — bank-shift at the edges.
+  3. **Launch-at-login** (launchd) so the menu-bar app is always present.
 - **Considered & parked:** auto-declaring "main" in the handshake (Logic's classification trigger is
   undocumented; the one-time manual install persists, so it's documented instead).
 - **Later:** launch-at-login (launchd); MCU *and* HUI selectable modes; other reclaimed devices as sibling repos.
 
 ## Components
 - **Headless driver** (`src/`, `npm start` at root) — the daemon that claims USB and bridges to the
-  virtual MCU port. The shippable surface.
+  virtual MCU port, and serves the live dashboard (`:8733`) + `/health`. The shippable surface.
+- **Menu-bar app** (`tray/`, `npm start`) — a macOS tray app that launches/supervises the driver,
+  shows a live status glyph, and drops the input panel down on click. The day-to-day way to run it.
 - **Inspector app** (`inspector/`) — an Electron + React app that visualizes the device's live inputs
   (Packet Inspector, Button Matrix, encoder gauges) and drives its outputs (LED/LCD/fader-motor) to
   test the write side. Hardened per house standards (contextIsolation, contextBridge preload, strict
@@ -70,6 +76,6 @@ v1 is done when all of these are true.
   inspector, and the scripts cannot read the device simultaneously.
 
 ## Related
-- **Workbench / builder:** `openkb-alphatrack-controller` — the USB/MIDI reverse-engineering
+- **Workbench / builder:** `openkb-usb-midi-analyzer` — the USB/MIDI reverse-engineering
   tool used to capture and verify this device's protocol. This driver is its first per-device spinout.
 - Decisions: `docs/adr/` · Security & doctrine: `SECURITY.md` · Protocol: `docs/PROTOCOL.md` · Architecture: `docs/ARCHITECTURE.md`
