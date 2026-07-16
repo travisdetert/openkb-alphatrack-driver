@@ -98,12 +98,12 @@ const PAGE = `<!doctype html><html><head><meta charset="utf-8"><title>AlphaTrack
     --edge:#0c0e13;
   }
   *{box-sizing:border-box}
-  body{margin:0;min-height:100vh;color:var(--txt);padding:22px;
+  body{margin:0;min-height:100vh;color:var(--txt);padding:16px;
     font:13px/1.4 -apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,sans-serif;
     background:radial-gradient(1300px 720px at 50% -12%,#171b26,#080a0e 72%);}
 
   /* ---- top bar / HUD ---- */
-  .topbar{display:flex;align-items:center;gap:18px;margin-bottom:20px;flex-wrap:wrap}
+  .topbar{display:flex;align-items:center;gap:18px;margin-bottom:14px;flex-wrap:wrap}
   .brand{display:flex;align-items:center;gap:12px;margin-right:auto}
   .mark{width:36px;height:36px;border-radius:10px;display:grid;place-items:center;color:#fff;
     font-weight:800;font-size:17px;letter-spacing:-1px;
@@ -129,10 +129,10 @@ const PAGE = `<!doctype html><html><head><meta charset="utf-8"><title>AlphaTrack
 
   /* ---- layout ---- */
   .deck{display:flex;gap:20px;align-items:flex-start;flex-wrap:wrap}
-  .hw{display:flex;gap:20px;padding:22px;border-radius:18px;
+  .hw{display:flex;gap:20px;padding:18px;border-radius:18px;
     background:linear-gradient(155deg,#282c36,#14161c 72%);
     box-shadow:0 24px 50px rgba(0,0,0,.55),inset 0 1px 0 rgba(255,255,255,.07),inset 0 0 0 1px var(--edge)}
-  .wing,.face{display:flex;flex-direction:column;gap:14px}
+  .wing,.face{display:flex;flex-direction:column;gap:11px}
   .glbl{font:700 9px var(--mono);color:var(--faint);letter-spacing:1.4px;text-transform:uppercase;margin-bottom:7px}
 
   /* ---- indicators ---- */
@@ -143,7 +143,7 @@ const PAGE = `<!doctype html><html><head><meta charset="utf-8"><title>AlphaTrack
   .ilbl{font:600 9px var(--mono);color:var(--faint);letter-spacing:1px;margin-right:6px}
 
   /* ---- fader ---- */
-  .fader{position:relative;width:48px;height:300px;margin:2px auto 0;border-radius:9px;
+  .fader{position:relative;width:48px;height:236px;margin:2px auto 0;border-radius:9px;
     background:linear-gradient(#0b0d12,#050609);
     box-shadow:inset 0 2px 7px #000,inset 0 0 0 1px #262b35}
   .fader .slot{position:absolute;left:50%;top:14px;bottom:14px;width:4px;margin-left:-2px;
@@ -163,7 +163,7 @@ const PAGE = `<!doctype html><html><head><meta charset="utf-8"><title>AlphaTrack
   .fadval small{display:block;margin-top:2px;font:600 8px var(--mono);color:var(--faint);letter-spacing:1.5px}
 
   /* ---- channel buttons ---- */
-  .chan{display:flex;flex-direction:column;gap:9px;margin-top:4px}
+  .chan{display:flex;flex-direction:column;gap:7px;margin-top:2px}
 
   /* ---- buttons (shared) ---- */
   .k,.led-btn{position:relative;text-align:center;color:var(--txt);border:1px solid var(--edge);

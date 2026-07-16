@@ -71,7 +71,7 @@ function updateTray() {
 // --- dropdown window --------------------------------------------------------
 function createWindow() {
   win = new BrowserWindow({
-    width: 820, height: 680, show: false, frame: false, resizable: false, fullscreenable: false,
+    width: 920, height: 700, show: false, frame: false, resizable: false, fullscreenable: false,
     skipTaskbar: true, alwaysOnTop: true,
     webPreferences: { contextIsolation: true, nodeIntegration: false },
   });
