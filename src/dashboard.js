@@ -249,7 +249,7 @@ const PAGE = `<!doctype html><html><head><meta charset="utf-8"><title>AlphaTrack
     <div class="meter"><span class="mval" id="h-fb">0</span><span class="mlbl">fb/s</span></div>
     <div class="meter"><span class="mval" id="h-up">0s</span><span class="mlbl">up</span></div>
     <span class="pulse" id="h-pulse" title="message heartbeat"></span>
-    <span class="conn" id="conn">connecting\\u2026</span>
+    <span class="conn" id="conn">connecting&hellip;</span>
   </div>
 </div>
 <div class="deck">
@@ -267,7 +267,7 @@ const PAGE = `<!doctype html><html><head><meta charset="utf-8"><title>AlphaTrack
         <div class="ghost" id="faderghost"></div>
         <div class="cap" id="cap"></div>
       </div>
-      <div class="fadval"><span id="fadval">\\u2013</span><small>MOTOR</small></div>
+      <div class="fadval"><span id="fadval">&ndash;</span><small>MOTOR</small></div>
       <div class="chan">
         <div class="led-btn" id="b-TRACKREC">REC</div>
         <div class="led-btn" id="b-TRACKSOLO">SOLO</div>
@@ -278,7 +278,7 @@ const PAGE = `<!doctype html><html><head><meta charset="utf-8"><title>AlphaTrack
     <section class="face">
       <div class="lcd"><div id="lcd0">&nbsp;</div><div id="lcd1">&nbsp;</div></div>
       <div>
-        <div class="glbl">V-Pots \\u00b7 touch encoders</div>
+        <div class="glbl">V-Pots &middot; touch encoders</div>
         <div class="knobs">
           <div class="kn"><div class="knob" id="k0"><div class="tick"></div></div><div class="klbl">ENC1</div></div>
           <div class="kn"><div class="knob" id="k1"><div class="tick"></div></div><div class="klbl">ENC2</div></div>
@@ -302,8 +302,8 @@ const PAGE = `<!doctype html><html><head><meta charset="utf-8"><title>AlphaTrack
       <div class="sh">last events</div>
       <div class="readouts">
         <div class="ro"><span class="rok">SELECTED</span><span class="rov" id="selstrip">0</span></div>
-        <div class="ro"><span class="rok">ENCODER</span><span class="rov" id="lastenc">\\u2013</span></div>
-        <div class="ro"><span class="rok">BUTTON</span><span class="rov" id="lastbtn">\\u2013</span></div>
+        <div class="ro"><span class="rok">ENCODER</span><span class="rov" id="lastenc">&ndash;</span></div>
+        <div class="ro"><span class="rok">BUTTON</span><span class="rov" id="lastbtn">&ndash;</span></div>
       </div>
     </div>
     <div>
