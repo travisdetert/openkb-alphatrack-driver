@@ -58,6 +58,7 @@ class Bridge {
     this._cells = new Array(8).fill(null); // last-written AlphaTrack LCD cells (diffing)
     this._lcdPending = false;
     this._lightState = {}; // last on/off per LED, to skip Logic's redundant refreshes
+    this._vegasRunning = false; // 🎰 Vegas light show owns the device LEDs/LCD while true
     // Fader motor. Encoding SOLVED (7-bit target — see usb-source.setFader). The servo
     // needs its target STREAMED to hold (a one-shot command drifts back), so the hold loop
     // in start() re-sends the target ~33Hz while the user isn't touching the fader.
@@ -182,6 +183,7 @@ class Bridge {
 
   _applyFeedback(fb) {
     if (this.dashboard) this.dashboard.tick(); // DAW → device message (health cadence)
+    if (this._vegasRunning) return; // the light show owns the LEDs/LCD — don't let DAW feedback fight it
     if (fb.kind === 'fader') {
       // Cache every strip's target, but drive the motor only from the SELECTED strip — so our
       // one fader follows the selected track instead of chasing all 8. The hold loop (start())
@@ -320,6 +322,54 @@ class Bridge {
       if (text !== this._cells[cell]) { this._cells[cell] = text; this.source.writeLcdCell(cell, text); }
     }
     this._pub({ lcd: rows });
+  }
+
+  // 🎰 VEGAS MODE — a gratuitous LED/LCD light show on the device (triggered from the panel
+  // button / POST /command). Mirrors scripts/vegas.js, but runs through the driver's own USB
+  // claim (no second claim) and also mirrors the show onto the on-screen panel. DAW feedback is
+  // paused via _vegasRunning; Logic's LED/LCD state is snapshotted and restored when it ends.
+  async runVegas() {
+    if (this._vegasRunning) return; // already showing — ignore re-trigger
+    this._vegasRunning = true;
+    const wait = (ms) => new Promise((r) => setTimeout(r, ms));
+    const names = Object.keys(this.profile.lights);
+    const ORDER = ['PAN', 'SEND', 'EQ', 'PLUGIN', 'AUTO', 'F1', 'F2', 'F3', 'F4', 'IN', 'OUT',
+      'LOOP', 'WINDOW', 'TRACKREC', 'TRACKSOLO', 'TRACKMUTE', 'SHIFT', 'WRITE', 'READ', 'ANYSOLO', 'RECORD']
+      .filter((n) => this.profile.lights[n] !== undefined);
+    const saved = { ...this._lightState }; // Logic's current LED state — restored afterwards
+    const led = async (name, on) => { await this.source.setLightByName(name, on); this._pub({ lights: { [name]: on } }); };
+    const lcd = async (a, b) => {
+      await this.source.writeLcdLine(0, a); await this.source.writeLcdLine(1, b);
+      this._pub({ lcd: [String(a).padEnd(16).slice(0, 16), String(b).padEnd(16).slice(0, 16)] });
+    };
+    const allOff = async () => { for (const n of names) await led(n, false); };
+    try {
+      await allOff();
+      await lcd('  >>> VEGAS >>>', ' AlphaTrack LIVE');
+      for (let p = 0; p < 2 && this._vegasRunning; p++) {               // chase, both directions
+        for (const n of ORDER) { if (!this._vegasRunning) break; await led(n, true); await wait(38); await led(n, false); }
+        for (let i = ORDER.length - 1; i >= 0 && this._vegasRunning; i--) { await led(ORDER[i], true); await wait(38); await led(ORDER[i], false); }
+      }
+      for (let i = 0; i < 6 && this._vegasRunning; i++) {               // strobe
+        for (const n of names) await led(n, true); await wait(85);
+        await allOff(); await wait(85);
+      }
+      await lcd('  * *  JACKPOT', '  * * $$$ * *');                     // sparkle
+      const t0 = Date.now();
+      while (this._vegasRunning && Date.now() - t0 < 2600) {
+        await led(names[(Math.random() * names.length) | 0], true); await wait(30);
+        await led(names[(Math.random() * names.length) | 0], false); await wait(16);
+      }
+    } catch { /* device write errors during the show are non-fatal */ }
+    // --- restore: clear the board, then re-apply Logic's snapshot to device + panel ---
+    this._vegasRunning = false;
+    for (const n of names) { try { await this.source.setLightByName(n, false); } catch { /* */ } }
+    this._pub({ lights: Object.fromEntries(names.map((n) => [n, false])) });
+    for (const [name, on] of Object.entries(saved)) { try { await this.source.setLightByName(name, on); } catch { /* */ } }
+    this._pub({ lights: saved });
+    this._lightState = saved;
+    this._cells = new Array(8).fill(null);
+    this._renderLcd();
   }
 
   _todo(key) {

@@ -24,6 +24,7 @@ function createDashboard(port, log) {
   const clients = new Set();
   let pending = null;
   let inCount = 0, fbCount = 0, lastFbTs = 0, encSeq = 0;
+  let commandHandler = null; // panel → driver commands (e.g. Vegas), registered via onCommand()
   const startTs = Date.now();
 
   const server = http.createServer((req, res) => {
@@ -41,6 +42,19 @@ function createDashboard(port, log) {
       // any website you visit from cross-origin reading your device/DAW status.
       res.writeHead(200, { 'Content-Type': 'application/json' });
       res.end(JSON.stringify(state.health));
+    } else if (req.url === '/command' && req.method === 'POST') {
+      // Loopback-only control channel for same-origin panel buttons. Body: {"name":"vegas"}.
+      // The registered handler whitelists which command names actually do anything.
+      let body = '';
+      req.on('data', (d) => { body += d; if (body.length > 4096) req.destroy(); });
+      req.on('end', () => {
+        let name = '';
+        try { name = String((JSON.parse(body || '{}') || {}).name || ''); } catch { /* */ }
+        let ok = false;
+        try { if (commandHandler && name) { commandHandler(name); ok = true; } } catch { /* */ }
+        res.writeHead(ok ? 202 : 400, { 'Content-Type': 'application/json' });
+        res.end(JSON.stringify({ ok }));
+      });
     } else {
       res.writeHead(404); res.end();
     }
@@ -78,6 +92,7 @@ function createDashboard(port, log) {
     },
     tick() { fbCount++; lastFbTs = Date.now(); }, // a DAW → device feedback message arrived
     setStatus(s) { Object.assign(state.health, s); }, // e.g. { device: true|false }
+    onCommand(fn) { commandHandler = fn; }, // register the panel → driver command handler
     close() {
       clearInterval(healthTimer);
       try { server.close(); } catch { /* */ } for (const c of clients) { try { c.end(); } catch { /* */ } }
@@ -126,6 +141,14 @@ const PAGE = `<!doctype html><html><head><meta charset="utf-8"><title>AlphaTrack
   .pulse{width:11px;height:11px;border-radius:50%;background:var(--grn);opacity:.16;transition:opacity .14s,box-shadow .14s}
   .pulse.beat{opacity:1;box-shadow:0 0 13px var(--grn-glow)}
   .conn{font:600 11px var(--mono);color:var(--dim);white-space:nowrap}
+  .cmd-btn{font:600 11px var(--mono);letter-spacing:.4px;color:var(--dim);cursor:pointer;
+    background:#141821;border:1px solid #222a36;border-radius:20px;padding:6px 13px;transition:.15s}
+  .cmd-btn:hover{color:var(--amber);border-color:var(--amber);box-shadow:0 0 10px var(--amber-glow)}
+  .cmd-btn:active{transform:translateY(1px)}
+  .cmd-btn:focus-visible{outline:2px solid var(--blue);outline-offset:2px}
+  .cmd-btn.busy{color:var(--amber);border-color:var(--amber);pointer-events:none;
+    animation:vegaspulse .55s ease-in-out infinite alternate}
+  @keyframes vegaspulse{from{box-shadow:0 0 3px var(--amber-glow)}to{box-shadow:0 0 15px var(--amber)}}
 
   /* ---- layout ---- */
   .deck{display:flex;gap:20px;align-items:flex-start;flex-wrap:wrap}
@@ -250,6 +273,7 @@ const PAGE = `<!doctype html><html><head><meta charset="utf-8"><title>AlphaTrack
     <div class="meter"><span class="mval" id="h-up">0s</span><span class="mlbl">up</span></div>
     <span class="pulse" id="h-pulse" title="message heartbeat"></span>
     <span class="conn" id="conn">connecting&hellip;</span>
+    <button class="cmd-btn" id="vegasBtn" title="Run the LED + LCD light show on the device">&#127920; Vegas</button>
   </div>
 </div>
 <div class="deck">
@@ -372,6 +396,12 @@ const PAGE = `<!doctype html><html><head><meta charset="utf-8"><title>AlphaTrack
       var pl=document.getElementById('h-pulse');pl.classList.add('beat');setTimeout(function(){pl.classList.remove('beat');},140);
     }
   }
+  var vb=document.getElementById('vegasBtn');
+  if(vb)vb.addEventListener('click',function(){
+    vb.classList.add('busy');
+    fetch('/command',{method:'POST',headers:{'Content-Type':'application/json'},body:'{"name":"vegas"}'}).catch(function(){});
+    setTimeout(function(){vb.classList.remove('busy');},11000);
+  });
   var es=new EventSource('/events');
   es.onmessage=function(e){var c=document.getElementById('conn');c.textContent='\\u25cf live';c.style.color='#37d98a';render(JSON.parse(e.data));};
   es.onerror=function(){var c=document.getElementById('conn');c.textContent='\\u25cb disconnected';c.style.color='#ff5a2c';};

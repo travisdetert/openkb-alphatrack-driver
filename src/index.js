@@ -22,6 +22,8 @@ async function main() {
   const sink = new MidiSink(profile);
   const dashboard = createDashboard(DASHBOARD_PORT, log);
   const bridge = new Bridge({ source, sink, profile, dashboard });
+  // Panel buttons → device actions. Vegas Mode = a gratuitous on-device LED/LCD light show.
+  dashboard.onCommand((name) => { if (name === 'vegas') bridge.runVegas().catch(() => {}); });
 
   source.on('error', (e) => log('[usb] error:', e.message));
   source.on('disconnected', (why) => log(`[usb] device lost (${why}) — self-healing, waiting for replug…`));

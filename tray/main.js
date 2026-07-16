@@ -86,6 +86,7 @@ function toggleWindow() {
   const x = Math.round(tb.x + tb.width / 2 - wb.width / 2);
   const y = Math.round(tb.y + tb.height + 4);
   win.setPosition(Math.max(0, x), y, false);
+  win.webContents.reload(); // always render the current dashboard (survives driver restarts + UI updates)
   win.show();
   win.focus();
 }
