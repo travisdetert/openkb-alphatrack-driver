@@ -257,6 +257,27 @@
   .rise.in{opacity:1;transform:none}
   @media(prefers-reduced-motion:reduce){.rise{opacity:1;transform:none;transition:none}
     .fader .cap{transition:none}.sig span{animation:none!important}}
+
+  /* ---- real device photos & panel screenshot ---- */
+  figure{margin:0}
+  .hero-shot{justify-self:end;text-align:center}
+  .hero-shot img{display:block;width:300px;max-width:42vw;border-radius:16px;
+    box-shadow:0 26px 64px rgba(0,0,0,.5),0 0 0 1px var(--line)}
+  .hero-shot figcaption{margin:12px auto 0;font:600 11px/1.5 var(--mono);color:var(--faint);letter-spacing:.02em;max-width:300px}
+  @media(max-width:860px){.hero-shot{justify-self:start;margin-top:8px}.hero-shot img{width:260px;max-width:74vw}}
+
+  .betray-grid{display:grid;grid-template-columns:1.15fr .85fr;gap:44px;align-items:center}
+  @media(max-width:820px){.betray-grid{grid-template-columns:1fr;gap:28px}}
+  .device-photo img{display:block;width:100%;max-width:330px;border-radius:14px;
+    box-shadow:0 18px 44px rgba(0,0,0,.42),0 0 0 1px var(--line)}
+  .device-photo figcaption{margin-top:12px;font:600 11px/1.5 var(--mono);color:var(--faint);max-width:330px}
+
+  .shot{border-radius:16px;overflow:hidden;border:1px solid var(--line);box-shadow:var(--shadow);background:var(--panel2);display:block}
+  .shot img{display:block;width:100%;height:auto}
+  .cap2{margin:14px 0 0;font:600 12.5px/1.6 var(--mono);color:var(--dim);max-width:80ch}
+  .cap2 code{color:var(--text);background:var(--panel2);padding:1px 6px;border-radius:5px;font-size:.92em}
+  .prose2{display:grid;grid-template-columns:1fr 1fr;gap:32px;margin-top:26px}
+  @media(max-width:720px){.prose2{grid-template-columns:1fr;gap:0}}
 </style>
 </head>
 <body>
@@ -287,25 +308,26 @@
         <span class="tag"><span class="d g"></span>Shipped · local-first · zero telemetry</span>
       </div>
     </div>
-    <div class="device" aria-hidden="true">
-      <div class="fader"><div class="slot"></div><div class="fill" id="hfill"></div><div class="cap" id="hcap"></div></div>
-      <div class="rack">
-        <div class="lcd">RECLAIMED<br>track&nbsp;01&nbsp;·&nbsp;-6.0</div>
-        <div class="leds"><i class="on"></i><i class="on"></i><i></i><i class="on"></i></div>
-        <div class="knob"></div>
-        <div class="sig" id="hsig"></div>
-      </div>
-    </div>
+    <figure class="hero-shot">
+      <img src="screenshots/device-reclaimed.png" alt="The actual Frontier Design AlphaTrack, front view, its blue LCD lit with 'AlphaTrack / reclaimed! :)' by the new driver." />
+      <figcaption>The real device — its LCD lit again, driven by the reclamation.</figcaption>
+    </figure>
   </div>
 </header>
 
 <section id="betrayal">
-  <div class="wrap col rise">
-    <span class="eyebrow">01 · The betrayal</span>
-    <div class="sec-head"><h2>The vendor left. The hardware stayed.</h2></div>
-    <p class="body">The AlphaTrack is a lovely thing — a <strong>motorized, touch-sensitive fader</strong>, three touch encoders, an LCD scribble strip, and a grid of transport buttons. Frontier Design discontinued it, and its driver stopped running on current macOS. The device wasn't broken; the software around it rotted. A capable instrument became a paperweight.</p>
-    <p class="body">The goal was narrow and stubborn: claim the device's <strong>raw USB interface</strong> ourselves and re-present it as a standard <strong>Mackie Control surface on a virtual MIDI port</strong>, so any modern DAW can use it again — no cloud, no telemetry, no account. Right-to-repair for a control surface.</p>
-    <p class="body">The catch: the AlphaTrack isn't USB-MIDI class-compliant. It speaks a private 12-byte dialect over interrupt endpoints. Nobody could just plug it in. Someone had to learn the language — and someone had to be holding the device while they did.</p>
+  <div class="wrap betray-grid rise">
+    <div>
+      <span class="eyebrow">01 · The betrayal</span>
+      <div class="sec-head"><h2>The vendor left. The hardware stayed.</h2></div>
+      <p class="body">The AlphaTrack is a lovely thing — a <strong>motorized, touch-sensitive fader</strong>, three touch encoders, an LCD scribble strip, and a grid of transport buttons. Frontier Design discontinued it, and its driver stopped running on current macOS. The device wasn't broken; the software around it rotted. A capable instrument became a paperweight.</p>
+      <p class="body">The goal was narrow and stubborn: claim the device's <strong>raw USB interface</strong> ourselves and re-present it as a standard <strong>Mackie Control surface on a virtual MIDI port</strong>, so any modern DAW can use it again — no cloud, no telemetry, no account. Right-to-repair for a control surface.</p>
+      <p class="body">The catch: the AlphaTrack isn't USB-MIDI class-compliant. It speaks a private 12-byte dialect over interrupt endpoints. Nobody could just plug it in. Someone had to learn the language — and someone had to be holding the device while they did.</p>
+    </div>
+    <figure class="device-photo">
+      <img src="screenshots/device-photo.png" alt="The Frontier Design AlphaTrack from the front — the motorized fader on its left wing, three chrome encoders, an unlit blue LCD, the PAN/SEND/EQ/PLUG-IN mode row, and the transport buttons." />
+      <figcaption>Frontier Design AlphaTrack, front view — motor fader, three encoders, LCD, transport. Discontinued; its driver dead on modern macOS.</figcaption>
+    </figure>
   </div>
 </section>
 
@@ -440,19 +462,13 @@
       <div class="sec-head"><h2>A live panel became the common language.</h2>
       <p>The reason the loop was fast: both sides looked at the same picture. The driver serves a live dashboard over local HTTP — a hardware-faithful panel plus the raw 12-byte frame, streamed as it changes.</p></div>
     </div>
-    <div class="figrow rise">
-      <div class="frame">
-        <div class="cap"><span class="led" style="width:8px;height:8px;border-radius:50%;background:var(--amber);display:inline-block"></span> raw USB frame · changed bytes light up</div>
-        <div class="bytes" id="figbytes"></div>
-        <div class="legend">
-          <span><i style="background:var(--amber)"></i>buttons &amp; fader (bytes 2–6)</span>
-          <span><i style="background:var(--blue)"></i>encoders (bytes 8–10)</span>
-        </div>
-      </div>
-      <div>
-        <p class="body" style="margin-top:0">The operator turns a knob; the byte that changed lights up on screen. That shared view is what turned "worn contact?" into "byte 4 bit 1, dropped by the poll" — a hunch into a coordinate. It's also the everyday answer to <strong>"is it working?"</strong>: a menu-bar app supervises the driver, shows a status glyph, and drops this panel down on click.</p>
-        <p class="body">No guessing, no DevTools, no copy-pasted errors. The state is legible — which is exactly what let a person and an automation debug the same problem at the same time.</p>
-      </div>
+    <figure class="shot rise" style="margin-top:28px">
+      <img src="screenshots/panel.png" alt="The live driver dashboard: a hardware-faithful AlphaTrack panel — motor fader with a blue physical-hand ghost, three V-Pots, LED-lit buttons, and the LCD — beside a telemetry column with the per-strip MCU mixer, live event readouts, and the raw 12-byte USB frame." />
+    </figure>
+    <figcaption class="cap2 rise">The live dashboard the driver serves at <code>localhost:8733</code> (shown in a representative mirror state). The motor fader carries both the <span style="color:var(--amber)">amber motor target</span> and the <span style="color:var(--blue)">blue physical-hand ghost</span>; beside it, the per-strip MCU mixer, the last-event readouts, and the raw 12-byte USB frame.</figcaption>
+    <div class="prose2 rise">
+      <p class="body" style="margin-top:0">The operator turns a knob; the byte that changed lights up on screen. That shared view is what turned "worn contact?" into "byte 4 bit 1, dropped by the poll" — a hunch into a coordinate. It's also the everyday answer to <strong>"is it working?"</strong>: a menu-bar app supervises the driver, shows a status glyph, and drops this panel down on click.</p>
+      <p class="body" style="margin-top:0">No guessing, no DevTools, no copy-pasted errors. The state is legible — which is exactly what let a person and an automation debug the same problem at the same time.</p>
     </div>
   </div>
 </section>
@@ -513,35 +529,6 @@
   });
 
   var reduce=window.matchMedia&&window.matchMedia('(prefers-reduced-motion:reduce)').matches;
-
-  // ---- hero: fader flies to position, signal meter breathes ----
-  var cap=document.getElementById('hcap'),fill=document.getElementById('hfill'),sig=document.getElementById('hsig');
-  for(var i=0;i<11;i++){var s=document.createElement('span');sig.appendChild(s);}
-  var bars=sig.querySelectorAll('span');
-  function setFader(pct){cap.style.bottom='calc('+pct+'% + 8px)';fill.style.height=pct+'%';}
-  if(reduce){setFader(72);bars.forEach(function(b){b.style.height='55%';});}
-  else{
-    setFader(8);setTimeout(function(){setFader(72);},350);
-    // gentle VU shimmer
-    var t=0;setInterval(function(){t+=1;bars.forEach(function(b,i){
-      var h=30+Math.round(45*Math.abs(Math.sin(t/6+i*0.7))*Math.abs(Math.cos(t/11+i)));
-      b.style.height=Math.max(12,Math.min(90,h))+'%';});},140);
-  }
-
-  // ---- fig: a fake frame, encoder byte "changing" (repros the shared-view idea) ----
-  var fb=document.getElementById('figbytes');
-  var base=[0x00,0x01,0x00,0x00,0x02,0x00,0x9a,0x40,0x00,0x00,0x00,0x38];
-  var hot={4:1,6:1}, encByte=8;
-  for(var b=0;b<12;b++){var d=document.createElement('div');d.className='byte'+(hot[b]?' hot':'')+(b>=8&&b<=10?' enc':'');
-    d.innerHTML='<div class="i">'+b+'</div><div class="v" id="fv'+b+'">'+('0'+base[b].toString(16)).slice(-2)+'</div>';fb.appendChild(d);}
-  if(!reduce){
-    var vals=[1,0,255,2,0];var k=0;
-    setInterval(function(){var v=vals[k%vals.length];k++;
-      document.getElementById('fv'+encByte).textContent=('0'+((v)&0xff).toString(16)).slice(-2);
-      var cell=document.getElementById('fv'+encByte).parentElement;cell.style.transition='none';
-      cell.classList.remove('enc');void cell.offsetWidth;cell.classList.add('enc');
-    },900);
-  }
 
   // ---- reveal on scroll ----
   var items=document.querySelectorAll('.rise');
