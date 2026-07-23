@@ -4,8 +4,8 @@
 -->
 # openkb-alphatrack-driver — Charter
 
-**Status:** Usable
-**Updated:** 2026-07-14
+**Status:** Done
+**Updated:** 2026-07-23
 <!-- Full per-control status: docs/FUNCTIONALITY.md -->
 
 
@@ -39,11 +39,13 @@ v1 is done when all of these are true.
 - [x] Notable decisions recorded (`docs/adr/` — 3 ADRs) and data flow diagrammed (`docs/ARCHITECTURE.md`)
 
 ## Now / Next
-- **Now:** **A working control surface in Logic Pro**, verified control-by-control. Fader (in+out),
-  mute/solo/rec, track ◄/► navigation, transport (stop/play/rec), and V-Pots (assignable via
-  PAN/SEND/EQ/PLUG-IN) all follow the **selected track**; motor/LEDs/LCD mirror Logic; buttons
-  register reliably; the driver **self-heals on USB replug**. Full per-control status in
-  `docs/FUNCTIONALITY.md`; Logic main-vs-extender setup in the README.
+- **v1 DONE (2026-07-23):** every Definition-of-Done item is met and verified on hardware — **a
+  working control surface in Logic Pro**, control-by-control. Fader (in+out), mute/solo/rec, track
+  ◄/► navigation, transport (stop/play/rec), and V-Pots (assignable via PAN/SEND/EQ/PLUG-IN) all
+  follow the **selected track**; motor/LEDs/LCD mirror Logic; buttons register reliably; the driver
+  **self-heals on USB replug**. Full per-control status in `docs/FUNCTIONALITY.md`; Logic
+  main-vs-extender setup in the README. Shipped to a private git remote after a clean ship-check +
+  security pass. **Parked here as done-for-now**; the items below are optional post-v1 polish.
 - ✅ **DONE this stretch:** fader-motor encoding (8-bit); follow-selection coherence (input+feedback
   on the same track); REC-arm blink debounce; track navigation (right arrow = `TRACKRIGHT`, reliable);
   the **poll fix** — continuous 8-transfer polling; every "flaky/worn button" was a fast press dropped
@@ -53,13 +55,14 @@ v1 is done when all of these are true.
   hardware-faithful panel + raw bytestream, `/health` cadence, and a **menu-bar app** that supervises
   the driver (see [ADR-0004](docs/adr/0004-observability-dashboard-and-menu-bar-supervisor.md)).
   **Published to AWS CodeCommit** (first push, after a clean ship-check + security pass).
-- **Next** (polish):
+- **Post-v1 polish (optional, if picked back up):**
   1. **Rewind / FF / END** navigation (separate nav area).
   2. **Track nav past the 8-bank** — bank-shift at the edges.
-  3. **Launch-at-login** (launchd) so the menu-bar app is always present.
+  3. **Launch-at-login** (Login Item) so the menu-bar app is always present.
+  4. MCU *and* HUI selectable modes.
 - **Considered & parked:** auto-declaring "main" in the handshake (Logic's classification trigger is
   undocumented; the one-time manual install persists, so it's documented instead).
-- **Later:** launch-at-login (launchd); MCU *and* HUI selectable modes; other reclaimed devices as sibling repos.
+- **Later / elsewhere:** other reclaimed devices as sibling repos of the `openkb-usb-midi-analyzer` workbench.
 
 ## Components
 - **Headless driver** (`src/`, `npm start` at root) — the daemon that claims USB and bridges to the

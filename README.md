@@ -11,6 +11,12 @@ so any modern DAW can use it again.
 See [`SECURITY.md`](SECURITY.md) for the doctrine promises and [`PROJECT.md`](PROJECT.md)
 for the charter and definition of done.
 
+<p align="center">
+  <img src="docs/screenshots/device-reclaimed.png" alt="The real Frontier Design AlphaTrack, its blue LCD lit with &quot;AlphaTrack / reclaimed! :)&quot; by the new driver." width="360">
+  <br>
+  <sub>The actual hardware — its LCD lit again, driven by this reclamation.</sub>
+</p>
+
 > **Status: Usable — a working control surface in Logic Pro.** Verified on hardware: the
 > **motorized fader** (in + out), **mute/solo/rec**, **track ◄/► navigation**, **transport**
 > (stop/play/rec), and **V-Pots** (assignable via PAN/SEND/EQ/PLUG-IN) all follow the selected
@@ -72,6 +78,8 @@ and a blue *physical-hand* ghost, the V-Pots, LED-lit buttons, and the LCD — b
 readouts, and the **raw 12-byte input frame** (decode any button live). A `/health` endpoint
 feeds the menu-bar status glyph. Design rationale: [ADR-0004](docs/adr/0004-observability-dashboard-and-menu-bar-supervisor.md).
 
+![The live driver dashboard — a hardware-faithful AlphaTrack panel (motor fader with the blue physical-hand ghost + amber motor target, three V-Pots, LED-lit buttons, LCD) beside the telemetry column: per-strip MCU mixer, live event readouts, and the raw 12-byte USB frame.](docs/screenshots/panel.png)
+
 ## Quality gates
 ```bash
 npm run check        # eslint + node --check syntax pass
@@ -120,6 +128,7 @@ Capture-and-port workflow: [`docs/PROTOCOL.md`](docs/PROTOCOL.md).
 - [`docs/ARCHITECTURE.md`](docs/ARCHITECTURE.md) — data flow + diagrams
 - [`docs/PROTOCOL.md`](docs/PROTOCOL.md) — capture plan & living protocol reference
 - [`docs/adr/`](docs/adr/) — decisions (MCU/virtual-MIDI, Node runtime)
+- [`docs/presentation.html`](docs/presentation.html) — the collaboration story: how this device was reclaimed byte-by-byte (the five war stories, the shared panel, the ship gate). Open it in a browser.
 
 ## License
 MIT
